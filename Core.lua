@@ -1119,19 +1119,26 @@ function ns:CheckWhatsNew()
         return
     end
     local last = self.db.lastSeenVersion
-    if last and last ~= version then
+    local isUpgrade = last and last ~= version
+    -- An existing install (saved settings already exist) from before lastSeenVersion existed at
+    -- all: an upgrade too, just one we can't place in the history, same as an old, unrecognized
+    -- version below.
+    local isUntrackedExisting = not last and not self.isFreshInstall
+    if isUpgrade or isUntrackedExisting then
         local lines, foundLast = {}, false
-        for _, entry in ipairs(history) do
-            if entry.version == last then
-                foundLast = true
-                break
-            end
-            for _, line in ipairs(entry.lines) do
-                lines[#lines + 1] = "- " .. line
+        if isUpgrade then
+            for _, entry in ipairs(history) do
+                if entry.version == last then
+                    foundLast = true
+                    break
+                end
+                for _, line in ipairs(entry.lines) do
+                    lines[#lines + 1] = "- " .. line
+                end
             end
         end
         if not foundLast then
-            -- An old or unrecognized version (e.g. skipped several updates): just the latest entry.
+            -- Old/unrecognized version, or untracked existing install: just the latest entry.
             wipe(lines)
             for _, line in ipairs(history[1].lines) do
                 lines[#lines + 1] = "- " .. line
@@ -1149,6 +1156,10 @@ end
 events:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON_NAME then
+            -- A genuinely new install (nothing saved yet) vs. an existing one that simply
+            -- predates some newer field (e.g. lastSeenVersion, added for ns:CheckWhatsNew) -
+            -- checked before applyDefaults fills either kind in the same way.
+            ns.isFreshInstall = not StorylinesDB or not next(StorylinesDB)
             StorylinesDB = StorylinesDB or {}
             -- Reputation warnings used to be on/off.
             if type(StorylinesDB.repWarnings) == "boolean" then

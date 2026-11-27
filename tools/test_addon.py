@@ -1474,9 +1474,22 @@ def main():
         __version = "1.0.3"
         wipe(__shownPopups)
         ns.db.lastSeenVersion = nil
+        ns.isFreshInstall = true
         ns:CheckWhatsNew()
         return tostring(#__shownPopups) .. " " .. tostring(ns.db.lastSeenVersion)""")
     check(fresh_install == "0 1.0.3", "a brand new install just remembers the version, no popup (%s)" % fresh_install)
+
+    untracked_existing = lua_do("""local ns = ...
+        wipe(__shownPopups)
+        ns.db.lastSeenVersion = nil
+        ns.isFreshInstall = false
+        ns:CheckWhatsNew()
+        local popup = StaticPopupDialogs["STORYLINES_WHATS_NEW"]
+        return tostring(#__shownPopups) .. " " .. tostring(ns.db.lastSeenVersion) .. " "
+            .. tostring(popup.text:find("Line A", 1, true) ~= nil) .. " "
+            .. tostring(popup.text:find("Line B", 1, true) ~= nil)""")
+    check(untracked_existing == "1 1.0.3 true false",
+          "an existing install from before this feature existed gets the latest entry, not silence (%s)" % untracked_existing)
 
     same_version = lua_do("""local ns = ...
         wipe(__shownPopups)
