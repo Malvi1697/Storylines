@@ -934,7 +934,9 @@ local function updateQuestieTrackerButtons()
             -- this is the last line in the pool).
             local nextLine = _G["linePool" .. (i + 1)]
             local anchor = (nextLine and nextLine.mode == "objective" and nextLine.label) or line.label
-            button:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
+            -- Dropped a little below the objective line's own text, not level with it: the
+            -- checkmark (and the type tag) reach down into that row too, not just the title row.
+            button:SetPoint("TOPLEFT", anchor, "RIGHT", 6, -8)
             button:Show()
             liveRows[line] = true
         end
