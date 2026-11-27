@@ -1291,9 +1291,11 @@ def main():
     # are matched by questID instead: real coverage for the "I don't see any button - I'm using
     # the Questie tracker" report.
     lua_do("""local ns = ...
-        __questLog = { {questID = 109} }
+        __questLog = { {questID = 109}, {questID = 65} }
         __questieSideLine = __addQuestieTrackerLine("quest", 109)
         __questieZoneLine = __addQuestieTrackerLine("zone")
+        __questieStoryLine = __addQuestieTrackerLine("quest", 65)
+        __questieObjectiveLine = __addQuestieTrackerLine("objective")
         __fireTickers()""")
     questie_placed = lua_do("""
         -- Our button is the one with a questID - the line's own playButton (Spoken/VoiceOver, a
@@ -1314,7 +1316,16 @@ def main():
         end
         local b = button(__questieSideLine)
         return b.__point[2] == __questieSideLine.label""")
-    check(anchor, "the button anchors to the title text (geometry-based placements were tried and reverted - see commit history) (%s)" % anchor)
+    check(anchor, "falls back to the title text when the next line isn't an objective line (%s)" % anchor)
+
+    anchor_objective = lua_do("""
+        local function button(line)
+            for _, c in ipairs(line.__children) do if c.__kind == "Button" and c.questID then return c end end
+        end
+        local b = button(__questieStoryLine)
+        return b.__point[2] == __questieObjectiveLine.label""")
+    check(anchor_objective,
+          "anchors to the quest's own objective line instead, where there's room, when one follows the title (%s)" % anchor_objective)
 
     lua_do("""
         local function button(line)

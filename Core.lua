@@ -922,13 +922,19 @@ local function updateQuestieTrackerButtons()
             local button = getTrackerButton(line)
             button.questID = line.Quest.Id
             button:ClearAllPoints()
-            -- Reverted: anchoring from Questie_BaseFrame's and the row's own geometry made both
-            -- the compact tracker and the map-docked list worse (wrong vertical position, still
-            -- covering text) rather than better - Questie_BaseFrame's geometry apparently isn't a
-            -- reliable stand-in for wherever this client's Questie actually aligns its own icons.
-            -- Back to the simple, title-relative placement; see commit history for what else was
-            -- tried (and didn't pan out) here.
-            button:SetPoint("LEFT", line.label, "RIGHT", 30, 0)
+            -- Anchored to the quest's own objective sub-line ("- 0/1 ...", "- Ready for
+            -- turn-in", ...) instead of the title: every screenshot so far shows that line with
+            -- plenty of empty space after it, unlike the title line, which shares its row with
+            -- Questie's own icons (play button, quest type tag, checkmark) at a position that
+            -- doesn't move a flat gap out of the way reliably (tried and reverted; see commit
+            -- history, along with a geometry-based placement that made things worse still).
+            -- The objective line for this quest is simply the next pool entry: Questie draws
+            -- a quest's own objective(s) immediately after its title, before the next quest's.
+            -- Falls back to the title line itself when there isn't one (no objectives shown, or
+            -- this is the last line in the pool).
+            local nextLine = _G["linePool" .. (i + 1)]
+            local anchor = (nextLine and nextLine.mode == "objective" and nextLine.label) or line.label
+            button:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
             button:Show()
             liveRows[line] = true
         end

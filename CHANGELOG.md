@@ -30,10 +30,12 @@ All notable changes to Storylines. The newest version is at the top.
 - Favorite stars were barely visible; they're a little bigger now.
 - **The button could land right on top of an icon an addon like Spoken already put on the same
   row**, reading as if there were only one button there at all (it was always clickable - just
-  invisible under the other icon). Widened the gap from the title text to clear a single
-  icon-sized button there. Not a complete fix - it can still land close to, or on, whatever comes
-  after that one icon on a long enough title - but it's an improvement without the risk of a more
-  precise placement that was tried and made things worse instead (see commit history).
+  invisible under the other icon). On Questie's tracker, it now anchors to the quest's own
+  objective line ("- 0/1 ...") instead of the title - there's room there in every case seen so far,
+  unlike the title line, which shares its row with Questie's own icons at a spot a flat gap can't
+  reliably clear. Elsewhere (Blizzard's tracker, the Quest Log), it's just a wider gap from the
+  title - an improvement, not a full fix, but without the risk of a more precise placement that was
+  tried there too and made things worse instead (see commit history).
 
 ## [1.0.8] - 2026-11-19
 
