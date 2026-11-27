@@ -841,12 +841,18 @@ local liveRows = {} -- quest row frames matched on the current scan
 -- title (see trackedTitles), and places our button on whichever frame shows it (its regions
 -- include that title, so that frame is the quest's own row). Used for both the Blizzard tracker
 -- and the Blizzard Quest Log / World Map quest list - different frames, same row shape.
--- @return stats { regions = text regions seen, matched = how many matched a tracked quest } -
---   not needed by normal callers, only by /stl trackerdebug to see where a scan comes up empty.
+-- @return stats { regions = text regions seen, matched = how many matched a tracked quest,
+--   matches = { {name = matched frame's own global name or nil, quest = its quest's name}, ... },
+--   capped to 20 } - matched/matches aren't needed by normal callers, only by /stl trackerdebug
+--   to see where a scan finds the wrong rows (or the right ones in the wrong place).
 local function scanFrameForTitles(root, titles, depth, stats)
     depth = depth or 0
-    stats = stats or { regions = 0, matched = 0 }
-    if depth > 6 or not root then
+    stats = stats or { regions = 0, matched = 0, matches = {} }
+    if not root then
+        return stats
+    end
+    if depth > 6 then
+        stats.depthLimited = true
         return stats
     end
     if root.GetRegions then
@@ -861,6 +867,11 @@ local function scanFrameForTitles(root, titles, depth, stats)
                         local questID = titles[stripped:lower()]
                         if questID then
                             stats.matched = stats.matched + 1
+                            if #stats.matches < 20 then
+                                local ok3, name = pcall(root.GetName, root)
+                                stats.matches[#stats.matches + 1] = { name = ok3 and name or nil,
+                                    quest = ns:GetQuestName(questID) }
+                            end
                             local button = getTrackerButton(root)
                             button.questID = questID
                             button:ClearAllPoints()
@@ -1280,8 +1291,14 @@ local function slashHandler(msg)
         ns:Print(("Tracked quest titles known: %d"):format(known))
         if WorldMapFrame and WorldMapFrame:IsVisible() and known > 0 then
             local stats = scanFrameForTitles(WorldMapFrame, titles)
-            ns:Print(("WorldMapFrame scan: %d text regions seen, %d matched a tracked quest"):format(
-                stats.regions, stats.matched))
+            ns:Print(("WorldMapFrame scan: %d text regions seen, %d matched a tracked quest%s"):format(
+                stats.regions, stats.matched, stats.depthLimited and " (stopped early, 6 levels deep)" or ""))
+            for i, m in ipairs(stats.matches) do
+                ns:Print(("  %d. %s -> %s"):format(i, m.name or "<unnamed frame>", m.quest))
+                if i >= 8 then
+                    break
+                end
+            end
         elseif known == 0 then
             ns:Print("No tracked quests to match against - track at least one quest first.")
         else
