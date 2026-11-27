@@ -145,6 +145,10 @@ ObjectiveTrackerFrame = CreateFrame("Frame", "ObjectiveTrackerFrame")
 -- same way as the tracker. Starts hidden (the map is closed at login), unlike the tracker.
 QuestMapFrame = CreateFrame("Frame", "QuestMapFrame")
 QuestMapFrame:Hide()
+-- Stand-in for the World Map itself: scanned too, since whatever draws its quest list (Blizzard's
+-- own, or an addon reparented into it) should be a descendant of it. Also starts hidden.
+WorldMapFrame = CreateFrame("Frame", "WorldMapFrame")
+WorldMapFrame:Hide()
 function __addTrackerBlock(title, parent)
     local block = CreateFrame("Frame", nil, parent or ObjectiveTrackerFrame)
     local header = block:CreateFontString()
@@ -1248,6 +1252,25 @@ def main():
     check(after_map == "12 109", "clicking it opens the quest's storyline, same as the tracker's button (%s)" % after_map)
 
     lua_do("local ns = ... wipe(__questLog) ns:CloseInspector() QuestMapFrame:Hide()")
+
+    worldmap_placed = lua_do("""local ns = ...
+        -- A row somewhere under WorldMapFrame but not under QuestMapFrame itself (an addon's own
+        -- content reparented into the map, say) - the broader WorldMapFrame scan should still
+        -- find it, which is the whole point of scanning it in addition to QuestMapFrame.
+        __questLog = { {questID = 109} }
+        WorldMapFrame:Show()
+        local otherPanel = CreateFrame("Frame", nil, WorldMapFrame)
+        __worldMapBlock = __addTrackerBlock("[1] " .. ns:GetQuestName(109), otherPanel)
+        __fireTickers()
+        local result = 'not found'
+        for _, c in ipairs(__worldMapBlock.__children or {}) do
+            if c.__kind == "Button" then result = tostring(c.questID) end
+        end
+        wipe(__questLog)
+        WorldMapFrame:Hide()
+        return result""")
+    check(worldmap_placed == "109",
+          "a quest list anywhere under WorldMapFrame gets a button too, not just under QuestMapFrame (%s)" % worldmap_placed)
 
     print("Quest tracker button (Questie's own tracker):")
     # Questie's tracker is a separate frame tree the title-matching scan never sees, so its lines

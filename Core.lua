@@ -920,6 +920,14 @@ local function updateTrackerButtons()
         if ObjectiveTrackerFrame and ObjectiveTrackerFrame:IsVisible() then
             scanFrameForTitles(ObjectiveTrackerFrame, titles)
         end
+        -- WorldMapFrame rather than QuestMapFrame/QuestLogFrame specifically: whatever draws the
+        -- quest list next to the map (Blizzard's own, or an addon's reparented into it) should be
+        -- a descendant of it either way, and it's the one name that's been standard across every
+        -- client era. Scanned in addition to, not instead of, the more specific frames below, in
+        -- case either turns out not to be a descendant of it on this client after all.
+        if WorldMapFrame and WorldMapFrame:IsVisible() then
+            scanFrameForTitles(WorldMapFrame, titles)
+        end
         local questLog = QuestMapFrame or QuestLogFrame
         if questLog and questLog:IsVisible() then
             scanFrameForTitles(questLog, titles)
