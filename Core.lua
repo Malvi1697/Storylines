@@ -796,7 +796,7 @@ end
 -- Wide enough to clear a single icon-sized button Questie or an addon like Spoken already put
 -- there - a real, reported overlap, not just a cosmetic nitpick, since the icons can render right
 -- on top of each other and look like only one button is there at all.
-local ROW_BUTTON_GAP = 20
+local ROW_BUTTON_GAP = 30
 
 local trackerButtons = setmetatable({}, { __mode = "k" }) -- quest row frame -> button
 
