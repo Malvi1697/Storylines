@@ -882,17 +882,20 @@ end
 -- Modules/Tracker/LinePool/TrackerLine.lua and TrackerLinePool.lua in Questie's source) for quest
 -- title lines. Each one already carries its questID (line.Quest.Id), so this needs no text
 -- matching at all.
+--
+-- No Questie_BaseFrame gate: Questie reparents these same lines elsewhere while the World Map is
+-- open (its "quest list near the map" is this same tracker, docked differently, not a separate
+-- one), so Questie_BaseFrame:IsVisible() isn't reliably true there even though the lines are.
+-- Each line's own visibility is checked instead; with Questie not loaded, the loop just finds no
+-- linePool1 and exits immediately, so skipping the gate costs nothing worth gating for.
 local function updateQuestieTrackerButtons()
-    if not (Questie_BaseFrame and Questie_BaseFrame:IsVisible()) then
-        return
-    end
     local i = 1
     while true do
         local line = _G["linePool" .. i]
         if not line then
             break
         end
-        if line.mode == "quest" and line.Quest and line.Quest.Id and line.label and line:IsShown() then
+        if line.mode == "quest" and line.Quest and line.Quest.Id and line.label and line:IsVisible() then
             local button = getTrackerButton(line)
             button.questID = line.Quest.Id
             button:ClearAllPoints()

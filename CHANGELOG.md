@@ -28,6 +28,11 @@ All notable changes to Storylines. The newest version is at the top.
   at. It now also scans Questie's tracker directly, using the questID Questie already attaches to
   each quest line - more reliable than title matching, where it applies.
 - Favorite stars were barely visible; they're a little bigger now.
+- **Questie users still didn't see the button in the quest list next to the World Map.** That list
+  is the same Questie tracker, just docked differently while the map is open - not a separate
+  frame tree - but the button's Questie-tracker scan gated on Questie's floating tracker frame
+  being shown, which it isn't while docked that way. It now checks each quest line directly
+  instead, which works in both places.
 
 ## [1.0.8] - 2026-11-19
 

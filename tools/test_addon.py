@@ -1291,6 +1291,32 @@ def main():
 
     lua_do("local ns = ... wipe(__questLog) ns:CloseInspector()")
 
+    docked_to_map = lua_do("""local ns = ...
+        -- The World Map's own quest list is this same tracker, reparented/docked differently
+        -- while the map is open - not a separate frame tree, so this is still a linePool line,
+        -- just no longer under (the now-hidden) Questie_BaseFrame. That was the actual bug: with
+        -- Questie_BaseFrame itself gating the whole scan, the button never showed up there.
+        __questLog = { {questID = 109} }
+        Questie_BaseFrame:Hide()
+        local dockedParent = CreateFrame("Frame", "__dockedParent")
+        __mapDockedLine = CreateFrame("Button", "linePool" .. (__questieLineIndex + 1), dockedParent)
+        __questieLineIndex = __questieLineIndex + 1
+        __mapDockedLine.mode = "quest"
+        __mapDockedLine.Quest = { Id = 109 }
+        __mapDockedLine.label = __mapDockedLine:CreateFontString()
+        __fireTickers()
+        local function hasButton(line)
+            for _, c in ipairs(line.__children or {}) do
+                if c.__kind == "Button" and c.questID then return c end
+            end
+        end
+        local result = tostring(hasButton(__mapDockedLine) ~= nil)
+        Questie_BaseFrame:Show()
+        wipe(__questLog)
+        return result""")
+    check(docked_to_map == "true",
+          "still gets a button while docked to the World Map, where Questie_BaseFrame itself isn't shown (%s)" % docked_to_map)
+
     print("Professions:")
     prof = lua_do("""local ns = ...
         local function groupEntries()
