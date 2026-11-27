@@ -775,12 +775,15 @@ end
 -- separate button rather than a hook on the quest's own click, so it never
 -- changes what clicking the quest itself does, and needs no option.
 --
--- Two tracker UIs to find rows in, since players commonly replace Blizzard's
--- with Questie's own:
--- - Blizzard's default tracker: no title-line API we could find on this
---   client, so rows are matched by their own title text against the
---   player's quest log instead. The tracker frame (ObjectiveTrackerFrame)
---   and its title text are standard Blizzard UI.
+-- Three places to find rows in, since players commonly replace Blizzard's
+-- tracker with Questie's own, and Spoken puts a button in the Quest Log too:
+-- - Blizzard's default tracker (ObjectiveTrackerFrame): no title-line API
+--   we could find on this client, so rows are matched by their own title
+--   text against the player's quest log instead. The frame and its title
+--   text are standard Blizzard UI.
+-- - The Blizzard Quest Log / World Map quest list (QuestMapFrame, or
+--   QuestLogFrame on older clients): same title-matching scan, different
+--   root frame - same row shape either way.
 -- - Questie's tracker: a separate frame tree (Questie_BaseFrame), not a
 --   child of ObjectiveTrackerFrame, so the text-matching scan never finds
 --   it. Its quest rows are the globals linePool1, linePool2, ... (one
@@ -807,8 +810,9 @@ local function getTrackerButton(row)
     if not button then
         button = CreateFrame("Button", nil, row)
         button:SetSize(14, 14)
-        button:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
-        button:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
+        -- A book icon, not an arrow/triangle shape: those read as a second play button next to
+        -- addons like Spoken that already put one on the same row.
+        button:SetNormalTexture("Interface\\Icons\\INV_Misc_Book_09")
         button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
         button:SetScript("OnClick", onTrackerButtonClick)
         button:SetScript("OnEnter", onTrackerButtonEnter)
@@ -833,53 +837,45 @@ end
 
 local liveRows = {} -- quest row frames matched on the current scan
 
---- Scans the Blizzard quest tracker's own frames for each tracked quest's title text, and places
--- our button on whichever frame shows it (its regions include that title, so that frame is the
--- quest's own row).
-local function updateBlizzardTrackerButtons()
-    if not (ObjectiveTrackerFrame and ObjectiveTrackerFrame:IsShown()) then
+--- Recursively scans a frame tree for FontString regions whose text matches a tracked quest's
+-- title (see trackedTitles), and places our button on whichever frame shows it (its regions
+-- include that title, so that frame is the quest's own row). Used for both the Blizzard tracker
+-- and the Blizzard Quest Log / World Map quest list - different frames, same row shape.
+local function scanFrameForTitles(root, titles, depth)
+    depth = depth or 0
+    if depth > 6 or not root then
         return
     end
-    local titles = trackedTitles()
-    if not next(titles) then
-        return
-    end
-    local function scan(f, depth)
-        if depth > 6 or not f then
-            return
-        end
-        if f.GetRegions then
-            local ok, regions = pcall(function() return { f:GetRegions() } end)
-            if ok then
-                for _, r in ipairs(regions) do
-                    if r.GetText then
-                        local ok2, text = pcall(r.GetText, r)
-                        if ok2 and text then
-                            local stripped = text:match("^%[[%d%+%-]+%]%s*(.*)$") or text
-                            local questID = titles[stripped:lower()]
-                            if questID then
-                                local button = getTrackerButton(f)
-                                button.questID = questID
-                                button:ClearAllPoints()
-                                button:SetPoint("LEFT", r, "RIGHT", 4, 0)
-                                button:Show()
-                                liveRows[f] = true
-                            end
+    if root.GetRegions then
+        local ok, regions = pcall(function() return { root:GetRegions() } end)
+        if ok then
+            for _, r in ipairs(regions) do
+                if r.GetText then
+                    local ok2, text = pcall(r.GetText, r)
+                    if ok2 and text then
+                        local stripped = text:match("^%[[%d%+%-]+%]%s*(.*)$") or text
+                        local questID = titles[stripped:lower()]
+                        if questID then
+                            local button = getTrackerButton(root)
+                            button.questID = questID
+                            button:ClearAllPoints()
+                            button:SetPoint("LEFT", r, "RIGHT", 4, 0)
+                            button:Show()
+                            liveRows[root] = true
                         end
                     end
                 end
             end
         end
-        if f.GetChildren then
-            local ok, kids = pcall(function() return { f:GetChildren() } end)
-            if ok then
-                for _, c in ipairs(kids) do
-                    scan(c, depth + 1)
-                end
+    end
+    if root.GetChildren then
+        local ok, kids = pcall(function() return { root:GetChildren() } end)
+        if ok then
+            for _, c in ipairs(kids) do
+                scanFrameForTitles(c, titles, depth + 1)
             end
         end
     end
-    scan(ObjectiveTrackerFrame, 0)
 end
 
 --- Scans Questie's own tracker line pool (globals linePool1, linePool2, ...; see
@@ -887,7 +883,7 @@ end
 -- title lines. Each one already carries its questID (line.Quest.Id), so this needs no text
 -- matching at all.
 local function updateQuestieTrackerButtons()
-    if not (Questie_BaseFrame and Questie_BaseFrame:IsShown()) then
+    if not (Questie_BaseFrame and Questie_BaseFrame:IsVisible()) then
         return
     end
     local i = 1
@@ -909,10 +905,19 @@ local function updateQuestieTrackerButtons()
 end
 
 --- Hides any button whose row wasn't matched on the latest scan (the quest is no longer tracked,
--- or the tracker rebuilt its rows).
+-- the window closed, or a tracker rebuilt its rows).
 local function updateTrackerButtons()
     wipe(liveRows)
-    updateBlizzardTrackerButtons()
+    local titles = trackedTitles()
+    if next(titles) then
+        if ObjectiveTrackerFrame and ObjectiveTrackerFrame:IsVisible() then
+            scanFrameForTitles(ObjectiveTrackerFrame, titles)
+        end
+        local questLog = QuestMapFrame or QuestLogFrame
+        if questLog and questLog:IsVisible() then
+            scanFrameForTitles(questLog, titles)
+        end
+    end
     updateQuestieTrackerButtons()
     for row, button in pairs(trackerButtons) do
         if not liveRows[row] then

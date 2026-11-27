@@ -133,8 +133,12 @@ C_Timer = { After = function(_, fn) fn() end }
 -- with its title text (as the real tracker would); __fireTickers runs due C_Timer.NewTicker
 -- callbacks on demand instead of waiting on a real timer.
 ObjectiveTrackerFrame = CreateFrame("Frame", "ObjectiveTrackerFrame")
-function __addTrackerBlock(title)
-    local block = CreateFrame("Frame", nil, ObjectiveTrackerFrame)
+-- Stand-in for the Blizzard Quest Log / World Map quest list: a separate root frame, scanned the
+-- same way as the tracker. Starts hidden (the map is closed at login), unlike the tracker.
+QuestMapFrame = CreateFrame("Frame", "QuestMapFrame")
+QuestMapFrame:Hide()
+function __addTrackerBlock(title, parent)
+    local block = CreateFrame("Frame", nil, parent or ObjectiveTrackerFrame)
     local header = block:CreateFontString()
     header:SetText(title)
     return block
@@ -780,21 +784,28 @@ def main():
         __faction, __race, __class = 'Horde', 2, 1 ns:UpdatePlayerInfo()
         ns.db.collapsedGroups[3] = false
         ns:ShowUI(718) ns:RefreshUI()
-        local names, empty = {}, nil
+        local names = {}
         for _, item in ipairs(StorylinesFrame.zoneList.items) do
             if item.type == 'zone' and ns.Zones[item.areaID].group == 3 then
                 names[#names + 1] = item.name
-                if item.name == 'Blackmaw Hold' then empty = item end
             end
         end
+        -- A fake dungeon with no quests at all, so this check doesn't depend on one of the real
+        -- dungeons still being empty (QuestieDB adding its first quests for one shouldn't break this).
+        -- Added only now, after counting the real 35, so it doesn't throw that count off. Shaped
+        -- exactly like ns:BuildIndex() leaves a real, already-processed empty zone (it only runs
+        -- once at load, so this fake entry has to arrive pre-built rather than go through it).
+        ns.Zones[999999] = { name = 'Test Empty Dungeon', uiMap = 0, group = 3, parent = 0,
+            stories = {}, side = {}, allStories = {}, allSide = {} }
         local text = 'not shown'
-        ns:ShowUI(empty.areaID)
+        ns:ShowUI(999999)
         for _, row in ipairs(StorylinesFrame.zoneList.rows) do
-            if row:IsShown() and row.item and row.item.areaID == empty.areaID then text = row.right:GetText() end
+            if row:IsShown() and row.item and row.item.areaID == 999999 then text = row.right:GetText() end
         end
         local note = __visibleText(StorylinesFrame)
         text = text .. (note:find('No quests are known for this dungeon yet', 1, true) and ' +note' or '')
         __faction, __race = 'Alliance', 1 ns:UpdatePlayerInfo()
+        ns.Zones[999999] = nil
         return #names .. '#' .. text .. '#' .. table.concat(names, ',')""")
     count, empty_text, names = dungeon_rows.split("#", 2)
     check(count == "35", "the Dungeons & Raids group lists all 35 dungeons and raids (%s)" % count)
@@ -1195,6 +1206,37 @@ def main():
     check(not_tracked == "true", "clicking a tracked quest we have no data for does nothing (%s)" % not_tracked)
 
     lua_do("local ns = ... wipe(__questLog) ns:CloseInspector()")
+
+    print("Quest tracker button (Blizzard Quest Log / World Map):")
+    # Spoken puts its own button here too; same title-matching scan as the tracker, different root
+    # frame, and hidden while the map isn't open (QuestMapFrame:IsVisible() == false).
+    lua_do("""local ns = ...
+        __questLog = { {questID = 109} }
+        __mapBlock = __addTrackerBlock("[1] " .. ns:GetQuestName(109), QuestMapFrame)
+        __fireTickers()""")
+    hidden_while_closed = lua_do("""
+        for _, c in ipairs(__mapBlock.__children or {}) do
+            if c.__kind == "Button" then return "has a button" end
+        end
+        return "no button" """)
+    check(hidden_while_closed == "no button", "not scanned while the map/quest log isn't open (%s)" % hidden_while_closed)
+
+    lua_do("QuestMapFrame:Show() __fireTickers()")
+    map_placed = lua_do("""
+        for _, c in ipairs(__mapBlock.__children or {}) do
+            if c.__kind == "Button" then return tostring(c.questID) end
+        end""")
+    check(map_placed == "109", "once the map is open, its quest list gets a button too, same as the tracker (%s)" % map_placed)
+
+    lua_do("""
+        local function button(block)
+            for _, c in ipairs(block.__children) do if c.__kind == "Button" then return c end end
+        end
+        button(__mapBlock):GetScript("OnClick")(button(__mapBlock))""")
+    after_map = lua_do("local ns = ... local v = ns:GetInspected() return ns.selectedArea .. ' ' .. tostring(v.questID)")
+    check(after_map == "12 109", "clicking it opens the quest's storyline, same as the tracker's button (%s)" % after_map)
+
+    lua_do("local ns = ... wipe(__questLog) ns:CloseInspector() QuestMapFrame:Hide()")
 
     print("Quest tracker button (Questie's own tracker):")
     # Questie's tracker is a separate frame tree the title-matching scan never sees, so its lines

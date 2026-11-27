@@ -233,7 +233,7 @@ local function InitRow(row)
     row.icon:SetPoint("LEFT", 4, 0)
 
     row.favorite = CreateFrame("Button", nil, row)
-    row.favorite:SetSize(14, 14)
+    row.favorite:SetSize(16, 16)
     row.favorite:SetPoint("RIGHT", -4, 0)
     row.favorite.icon = row.favorite:CreateTexture(nil, "ARTWORK")
     row.favorite.icon:SetAllPoints()

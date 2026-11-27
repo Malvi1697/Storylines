@@ -10,12 +10,22 @@ All notable changes to Storylines. The newest version is at the top.
   picked up yet, so it's a list you build yourself of what you want to do next, wherever it is.
   Completed favorites stay listed, struck through, until you remove them. Options → Maintenance
   has a "Clear favorites" button, same as ignored quests.
+- **The tracker button also works in the Blizzard Quest Log / World Map quest list**, not just
+  the tracker - the same place Spoken puts its own button.
+- 36 quests recovered for The Drowned City, Krol'dok Stronghold, Alcaz Prison and Blackmaw Hold,
+  now that QuestieDB has given them real zone IDs and their first quests (4 new storylines, 10
+  new side quests).
+
+### Changed
+- **The tracker button is a book icon now**, not an arrow - the old one read as a second play
+  button next to Spoken's, on the same row.
 
 ### Fixed
 - **Still no tracker button for Questie users.** 1.0.8's fix only covered Blizzard's own tracker.
   Questie replaces it with its own separate tracker UI, which the title-matching scan never looks
   at. It now also scans Questie's tracker directly, using the questID Questie already attaches to
   each quest line - more reliable than title matching, where it applies.
+- Favorite stars were barely visible; they're a little bigger now.
 
 ## [1.0.8] - 2026-11-19
 

@@ -215,13 +215,14 @@ ZONE_REMAP = {
 # real AreaID once QuestieDB knows the dungeon (so its quests are filed there).
 # The Hall of Thanes, Ruins of Lordaeron, Excavation Site: Wetlands and City of Dalaran got real
 # AreaIDs with the official WoW Forever release; QuestieDB's own dungeon table lists them now.
-# Shaper's Terrace has quests under a real AreaID (16985) too, but isn't in QuestieDB's own
-# dungeon table yet, so it stays here with that AreaID instead of a placeholder.
+# The Drowned City, Krol'dok Stronghold, Alcaz Prison and Blackmaw Hold got real AreaIDs (and their
+# first quests) the same way; like Shaper's Terrace, QuestieDB's own dungeon table doesn't list
+# them yet, so they stay here with their real AreaID instead of a placeholder.
 EXTRA_DUNGEONS = {
-    200003: ("The Drowned City", 33),             # levels 35-40, Stranglethorn Vale
-    200004: ("Krol'dok Stronghold", 16591),       # levels 40-45, Riverglades
-    200005: ("Alcaz Prison", 15),                 # levels 48-53, Alcaz Island, Dustwallow Marsh
-    200006: ("Blackmaw Hold", 16),                # levels 55-60, Azshara
+    16550: ("The Drowned City", 33),              # levels 35-40, Stranglethorn Vale
+    16842: ("Krol'dok Stronghold", 16591),         # levels 40-45, Riverglades
+    16620: ("Alcaz Prison", 15),                  # levels 48-53, Alcaz Island, Dustwallow Marsh
+    16554: ("Blackmaw Hold", 16),                 # levels 55-60, Azshara
     16985: ("Shaper's Terrace", 490),             # levels 58-60, Un'Goro Crater
 }
 

@@ -22,9 +22,10 @@ zone has, which ones you skipped completely, and which quest in a chain you need
   do next - quests ready to turn in first, then your biggest cluster of quests in one zone down
   to your smallest, since that's the most efficient place to go. Each zone also lists a few
   quests you haven't picked up yet but could while you're there.
-- **Tracker button**: a small button next to each quest in your quest tracker (where addons like
-  Spoken add their own) opens its storyline here, with that quest's chain expanded and the quest
-  selected. Works with Blizzard's own tracker and with Questie's.
+- **Tracker button**: a small book-icon button next to each quest - in your quest tracker (where
+  addons like Spoken add their own) and in the Quest Log / World Map quest list - opens its
+  storyline here, with that quest's chain expanded and the quest selected. Works with Blizzard's
+  own tracker and with Questie's.
 - **Favorites** (button next to Quest Plan): click a quest's star, anywhere it's listed, to add it
   here - including quests you haven't picked up yet, unlike Quest Plan. A list you build yourself
   of what to do next, wherever it is.
@@ -147,9 +148,10 @@ dungeon, raid or battleground also gets that type.
    to shown in grey. Group totals count each storyline once.
 7. It names each storyline after its final quest, skipping generic names like "Return to …".
 
-The current data has **623 storylines and 1,042 side quests across 51 zones, 35 dungeons and
-raids, 3 battlegrounds, 9 classes and 12 professions**. 4 of WoW Forever's new dungeons have no quests in QuestieDB
-yet. They are listed already and fill in when the data is regenerated after QuestieDB adds them.
+The current data has **632 storylines and 1,217 side quests across 51 zones, 35 dungeons and
+raids, 3 battlegrounds, 9 classes and 12 professions**. A dungeon QuestieDB has no quests for yet
+is listed already with "no quests yet", and fills in once the data is regenerated after QuestieDB
+adds them.
 
 Because the storylines are generated, some may be off: a few chains get merged or split, and
 some names aren't great. You can correct these in `tools/overrides.py` (story names, zones,
