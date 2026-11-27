@@ -31,11 +31,17 @@ All notable changes to Storylines. The newest version is at the top.
 - **The button could land right on top of an icon an addon like Spoken already put on the same
   row**, reading as if there were only one button there at all (it was always clickable - just
   invisible under the other icon). On Questie's tracker, it now anchors to the quest's own
-  objective line ("- 0/1 ...") instead of the title - there's room there in every case seen so far,
-  unlike the title line, which shares its row with Questie's own icons at a spot a flat gap can't
-  reliably clear. Elsewhere (Blizzard's tracker, the Quest Log), it's just a wider gap from the
-  title - an improvement, not a full fix, but without the risk of a more precise placement that was
-  tried there too and made things worse instead (see commit history).
+  objective line ("- 0/1 ...") instead of the title, where there's room, a little below it so the
+  checkmark (which reaches into that row too) also stays clear. Elsewhere (Blizzard's tracker, the
+  Quest Log), it's just a wider gap from the title - an improvement, not a full fix, but without
+  the risk of a more precise placement that was tried there too and made things worse instead (see
+  commit history).
+- **A second, stale button could land on a quest Questie's own tracker already got right**, in the
+  big multi-zone quest list the World Map shows: a generic text scan meant for Blizzard's own quest
+  log was also matching Questie's rows there, under a different frame reference than Questie's own
+  scan uses, so it never got the fix above - it just sat there, anchored the old way, looking like
+  the real button hadn't moved. That scan is skipped now whenever Questie is loaded, since its own
+  tracker scan already covers everything Questie draws.
 
 ## [1.0.8] - 2026-11-19
 

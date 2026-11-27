@@ -953,17 +953,25 @@ local function updateTrackerButtons()
         if ObjectiveTrackerFrame and ObjectiveTrackerFrame:IsVisible() then
             scanFrameForTitles(ObjectiveTrackerFrame, titles)
         end
-        -- WorldMapFrame rather than QuestMapFrame/QuestLogFrame specifically: whatever draws the
-        -- quest list next to the map (Blizzard's own, or an addon's reparented into it) should be
-        -- a descendant of it either way, and it's the one name that's been standard across every
-        -- client era. Scanned in addition to, not instead of, the more specific frames below, in
-        -- case either turns out not to be a descendant of it on this client after all.
-        if WorldMapFrame and WorldMapFrame:IsVisible() then
-            scanFrameForTitles(WorldMapFrame, titles)
-        end
-        local questLog = QuestMapFrame or QuestLogFrame
-        if questLog and questLog:IsVisible() then
-            scanFrameForTitles(questLog, titles)
+        -- Skipped when Questie is loaded (linePool1 exists): updateQuestieTrackerButtons below
+        -- already covers Questie's own content, including this same quest list once the World Map
+        -- docks it (see its own comment). Without this, a row Questie draws could get matched
+        -- here too under a different frame reference than the one that scan uses, placing a
+        -- second, stale button on it - anchored the old (title-relative) way, never repositioned,
+        -- which looked exactly like the real button landing back on top of other icons again.
+        if not _G.linePool1 then
+            -- WorldMapFrame rather than QuestMapFrame/QuestLogFrame specifically: whatever draws
+            -- the quest list next to the map (Blizzard's own, or an addon's reparented into it)
+            -- should be a descendant of it either way, and it's the one name that's been standard
+            -- across every client era. Scanned in addition to, not instead of, the more specific
+            -- frames below, in case either turns out not to be a descendant of it on this client.
+            if WorldMapFrame and WorldMapFrame:IsVisible() then
+                scanFrameForTitles(WorldMapFrame, titles)
+            end
+            local questLog = QuestMapFrame or QuestLogFrame
+            if questLog and questLog:IsVisible() then
+                scanFrameForTitles(questLog, titles)
+            end
         end
     end
     updateQuestieTrackerButtons()

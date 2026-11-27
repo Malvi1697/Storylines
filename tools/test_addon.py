@@ -1365,6 +1365,26 @@ def main():
     check(docked_to_map == "true",
           "still gets a button while docked to the World Map, where Questie_BaseFrame itself isn't shown (%s)" % docked_to_map)
 
+    worldmap_skipped = lua_do("""local ns = ...
+        -- Once Questie is loaded (linePool1 exists, true for the rest of this test run), the
+        -- generic WorldMapFrame text scan is skipped entirely: a row Questie draws could
+        -- otherwise be matched there too, under a different frame reference than the dedicated
+        -- Questie scan uses, leaving a second, stale, never-repositioned button on top of it.
+        __questLog = { {questID = 109} }
+        WorldMapFrame:Show()
+        local strayParent = CreateFrame("Frame", nil, WorldMapFrame)
+        __strayWorldMapBlock = __addTrackerBlock("[1] " .. ns:GetQuestName(109), strayParent)
+        __fireTickers()
+        local result = 'not found'
+        for _, c in ipairs(__strayWorldMapBlock.__children or {}) do
+            if c.__kind == "Button" then result = tostring(c.questID) end
+        end
+        wipe(__questLog)
+        WorldMapFrame:Hide()
+        return result""")
+    check(worldmap_skipped == "not found",
+          "the generic WorldMapFrame scan is skipped once Questie is loaded, avoiding a duplicate stale button (%s)" % worldmap_skipped)
+
     print("Professions:")
     prof = lua_do("""local ns = ...
         local function groupEntries()
