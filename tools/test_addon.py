@@ -39,6 +39,8 @@ local function newObject(kind, name)
     end
     function methods:GetRegions() return unpack(self.__regions or {}) end
     function methods:GetChildren() return unpack(self.__children or {}) end
+    function methods:SetPoint(point, rel, relPoint, x, y) self.__point = { point, rel, relPoint, x, y } end
+    function methods:ClearAllPoints() self.__point = nil end
     function methods:IsVisible()
         local o = self
         while o do
@@ -163,6 +165,9 @@ function __addQuestieTrackerLine(mode, questID)
     line.mode = mode
     if questID then line.Quest = { Id = questID } end
     line.label = line:CreateFontString()
+    -- Questie always creates this (Spoken or VoiceOver), even when it has nothing to show for a
+    -- given quest and stays hidden.
+    line.playButton = CreateFrame("Button", nil, line)
     return line
 end
 
@@ -1254,9 +1259,11 @@ def main():
         __questieZoneLine = __addQuestieTrackerLine("zone")
         __fireTickers()""")
     questie_placed = lua_do("""
+        -- Our button is the one with a questID - the line's own playButton (Spoken/VoiceOver, a
+        -- Button too) is a sibling, not our row's only child.
         local function hasButton(line)
             for _, c in ipairs(line.__children or {}) do
-                if c.__kind == "Button" then return c end
+                if c.__kind == "Button" and c.questID then return c end
             end
         end
         local side, zone = hasButton(__questieSideLine), hasButton(__questieZoneLine)
@@ -1264,9 +1271,17 @@ def main():
     check(questie_placed == "true 109 false",
           "a button is placed on a Questie quest line by its questID, not on a zone header line (%s)" % questie_placed)
 
+    anchor = lua_do("""
+        local function button(line)
+            for _, c in ipairs(line.__children) do if c.__kind == "Button" and c.questID then return c end end
+        end
+        local b = button(__questieSideLine)
+        return b.__point[2] == __questieSideLine.playButton""")
+    check(anchor, "the button anchors past Questie's own play button, not the bare title (%s)" % anchor)
+
     lua_do("""
         local function button(line)
-            for _, c in ipairs(line.__children) do if c.__kind == "Button" then return c end end
+            for _, c in ipairs(line.__children) do if c.__kind == "Button" and c.questID then return c end end
         end
         local b = button(__questieSideLine)
         b:GetScript("OnClick")(b)""")

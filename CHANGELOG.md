@@ -28,6 +28,9 @@ All notable changes to Storylines. The newest version is at the top.
   at. It now also scans Questie's tracker directly, using the questID Questie already attaches to
   each quest line - more reliable than title matching, where it applies.
 - Favorite stars were barely visible; they're a little bigger now.
+- **On Questie's tracker, the button could land right on top of Spoken's own play button.** It now
+  anchors past Questie's play button slot instead of the bare title text, so it never lands where
+  that button (or anything Questie draws in its place, like a quest type tag) does.
 
 ## [1.0.8] - 2026-11-19
 
