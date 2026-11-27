@@ -40,8 +40,10 @@ All notable changes to Storylines. The newest version is at the top.
   big multi-zone quest list the World Map shows: a generic text scan meant for Blizzard's own quest
   log was also matching Questie's rows there, under a different frame reference than Questie's own
   scan uses, so it never got the fix above - it just sat there, anchored the old way, looking like
-  the real button hadn't moved. That scan is skipped now whenever Questie is loaded, since its own
-  tracker scan already covers everything Questie draws.
+  the real button hadn't moved. That generic scan now skips any row Questie's own scan already
+  placed a button on, rather than being skipped outright - an earlier attempt did that, and broke
+  the button in the quest details view (Blizzard's own, not something Questie draws), making it
+  show up on some quests but not others instead of consistently.
 
 ## [1.0.8] - 2026-11-19
 

@@ -847,11 +847,16 @@ local liveRows = {} -- quest row frames matched on the current scan
 -- title (see trackedTitles), and places our button on whichever frame shows it (its regions
 -- include that title, so that frame is the quest's own row). Used for both the Blizzard tracker
 -- and the Blizzard Quest Log / World Map quest list - different frames, same row shape.
+-- exclude (optional): a set of frames to recurse into but never place a button on directly -
+-- Questie's own tracker rows, already handled (and better placed) by updateQuestieTrackerButtons;
+-- without this, this blind text scan could also match one of those rows (reachable from
+-- WorldMapFrame when Questie docks its tracker there) under this same frame reference, leaving a
+-- second, stale button on it that never gets updated past this scan's own placement.
 -- @return stats { regions = text regions seen, matched = how many matched a tracked quest,
 --   matches = { {name = matched frame's own global name or nil, quest = its quest's name}, ... },
 --   capped to 20 } - matched/matches aren't needed by normal callers, only by /stl trackerdebug
 --   to see where a scan finds the wrong rows (or the right ones in the wrong place).
-local function scanFrameForTitles(root, titles, depth, stats)
+local function scanFrameForTitles(root, titles, exclude, depth, stats)
     depth = depth or 0
     stats = stats or { regions = 0, matched = 0, matches = {} }
     if not root then
@@ -861,7 +866,7 @@ local function scanFrameForTitles(root, titles, depth, stats)
         stats.depthLimited = true
         return stats
     end
-    if root.GetRegions then
+    if root.GetRegions and not (exclude and exclude[root]) then
         local ok, regions = pcall(function() return { root:GetRegions() } end)
         if ok then
             for _, r in ipairs(regions) do
@@ -894,7 +899,7 @@ local function scanFrameForTitles(root, titles, depth, stats)
         local ok, kids = pcall(function() return { root:GetChildren() } end)
         if ok then
             for _, c in ipairs(kids) do
-                scanFrameForTitles(c, titles, depth + 1, stats)
+                scanFrameForTitles(c, titles, exclude, depth + 1, stats)
             end
         end
     end
@@ -911,7 +916,12 @@ end
 -- one), so Questie_BaseFrame:IsVisible() isn't reliably true there even though the lines are.
 -- Each line's own visibility is checked instead; with Questie not loaded, the loop just finds no
 -- linePool1 and exits immediately, so skipping the gate costs nothing worth gating for.
+-- @return a set of every row frame this placed a button on, so the generic scan below (shared
+-- with Blizzard's own tracker and Quest Log, scanned unconditionally even when Questie is loaded,
+-- since it also covers content Questie doesn't draw, like the quest log's own detail/description
+-- view) knows to recurse into them but never place its own, separate button directly on one.
 local function updateQuestieTrackerButtons()
+    local questieRows = {}
     local i = 1
     while true do
         local line = _G["linePool" .. i]
@@ -919,6 +929,7 @@ local function updateQuestieTrackerButtons()
             break
         end
         if line.mode == "quest" and line.Quest and line.Quest.Id and line.label and line:IsVisible() then
+            questieRows[line] = true
             local button = getTrackerButton(line)
             button.questID = line.Quest.Id
             button:ClearAllPoints()
@@ -942,39 +953,38 @@ local function updateQuestieTrackerButtons()
         end
         i = i + 1
     end
+    return questieRows
 end
 
 --- Hides any button whose row wasn't matched on the latest scan (the quest is no longer tracked,
 -- the window closed, or a tracker rebuilt its rows).
 local function updateTrackerButtons()
     wipe(liveRows)
+    -- Run first: the generic scan below is told its rows (see scanFrameForTitles's exclude
+    -- param), so it never places a second, separate button directly on one of them - it can
+    -- still reach a row Questie's own scan missed (not a "quest" line, or not visible) by
+    -- recursing past it, same as any other frame.
+    local questieRows = updateQuestieTrackerButtons()
     local titles = trackedTitles()
     if next(titles) then
         if ObjectiveTrackerFrame and ObjectiveTrackerFrame:IsVisible() then
-            scanFrameForTitles(ObjectiveTrackerFrame, titles)
+            scanFrameForTitles(ObjectiveTrackerFrame, titles, questieRows)
         end
-        -- Skipped when Questie is loaded (linePool1 exists): updateQuestieTrackerButtons below
-        -- already covers Questie's own content, including this same quest list once the World Map
-        -- docks it (see its own comment). Without this, a row Questie draws could get matched
-        -- here too under a different frame reference than the one that scan uses, placing a
-        -- second, stale button on it - anchored the old (title-relative) way, never repositioned,
-        -- which looked exactly like the real button landing back on top of other icons again.
-        if not _G.linePool1 then
-            -- WorldMapFrame rather than QuestMapFrame/QuestLogFrame specifically: whatever draws
-            -- the quest list next to the map (Blizzard's own, or an addon's reparented into it)
-            -- should be a descendant of it either way, and it's the one name that's been standard
-            -- across every client era. Scanned in addition to, not instead of, the more specific
-            -- frames below, in case either turns out not to be a descendant of it on this client.
-            if WorldMapFrame and WorldMapFrame:IsVisible() then
-                scanFrameForTitles(WorldMapFrame, titles)
-            end
-            local questLog = QuestMapFrame or QuestLogFrame
-            if questLog and questLog:IsVisible() then
-                scanFrameForTitles(questLog, titles)
-            end
+        -- WorldMapFrame rather than QuestMapFrame/QuestLogFrame specifically: whatever draws the
+        -- quest list next to the map (Blizzard's own, or an addon's reparented into it) should be
+        -- a descendant of it either way, and it's the one name that's been standard across every
+        -- client era. Scanned in addition to, not instead of, the more specific frames below, in
+        -- case either turns out not to be a descendant of it on this client after all. Also
+        -- covers content Questie doesn't draw at all, like the quest log's own detail/description
+        -- view, so this always runs, Questie loaded or not.
+        if WorldMapFrame and WorldMapFrame:IsVisible() then
+            scanFrameForTitles(WorldMapFrame, titles, questieRows)
+        end
+        local questLog = QuestMapFrame or QuestLogFrame
+        if questLog and questLog:IsVisible() then
+            scanFrameForTitles(questLog, titles, questieRows)
         end
     end
-    updateQuestieTrackerButtons()
     for row, button in pairs(trackerButtons) do
         if not liveRows[row] then
             button:Hide()

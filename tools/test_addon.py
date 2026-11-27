@@ -1365,25 +1365,36 @@ def main():
     check(docked_to_map == "true",
           "still gets a button while docked to the World Map, where Questie_BaseFrame itself isn't shown (%s)" % docked_to_map)
 
-    worldmap_skipped = lua_do("""local ns = ...
-        -- Once Questie is loaded (linePool1 exists, true for the rest of this test run), the
-        -- generic WorldMapFrame text scan is skipped entirely: a row Questie draws could
-        -- otherwise be matched there too, under a different frame reference than the dedicated
-        -- Questie scan uses, leaving a second, stale, never-repositioned button on top of it.
-        __questLog = { {questID = 109} }
+    no_duplicate = lua_do("""local ns = ...
+        -- A Questie tracker line reachable from WorldMapFrame (as when docked there) must not
+        -- also get a second button from the generic scan - the exact bug this fixes. A separate,
+        -- non-Questie block elsewhere under WorldMapFrame (e.g. the quest log's own detail view,
+        -- which Questie doesn't draw at all) must still get one: excluding Questie's own rows
+        -- isn't the same as skipping the whole scan, which regressed that.
+        __questLog = { {questID = 109}, {questID = 65} }
         WorldMapFrame:Show()
-        local strayParent = CreateFrame("Frame", nil, WorldMapFrame)
-        __strayWorldMapBlock = __addTrackerBlock("[1] " .. ns:GetQuestName(109), strayParent)
+        local dockedParent = CreateFrame("Frame", nil, WorldMapFrame)
+        __dockedQuestieLine = CreateFrame("Button", "linePool" .. (__questieLineIndex + 1), dockedParent)
+        __questieLineIndex = __questieLineIndex + 1
+        __dockedQuestieLine.mode = "quest"
+        __dockedQuestieLine.Quest = { Id = 109 }
+        __dockedQuestieLine.label = __dockedQuestieLine:CreateFontString()
+        local otherPanel = CreateFrame("Frame", nil, WorldMapFrame)
+        __detailBlock = __addTrackerBlock("[12] " .. ns:GetQuestName(65), otherPanel)
         __fireTickers()
-        local result = 'not found'
-        for _, c in ipairs(__strayWorldMapBlock.__children or {}) do
-            if c.__kind == "Button" then result = tostring(c.questID) end
+        local function buttons(block)
+            local n = 0
+            for _, c in ipairs(block.__children or {}) do
+                if c.__kind == "Button" and c.questID then n = n + 1 end
+            end
+            return n
         end
+        local result = tostring(buttons(__dockedQuestieLine)) .. " " .. tostring(buttons(__detailBlock))
         wipe(__questLog)
         WorldMapFrame:Hide()
         return result""")
-    check(worldmap_skipped == "not found",
-          "the generic WorldMapFrame scan is skipped once Questie is loaded, avoiding a duplicate stale button (%s)" % worldmap_skipped)
+    check(no_duplicate == "1 1",
+          "excludes Questie's own rows from the generic scan (no duplicate) without skipping the rest of it (%s)" % no_duplicate)
 
     print("Professions:")
     prof = lua_do("""local ns = ...
