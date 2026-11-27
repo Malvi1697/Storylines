@@ -843,6 +843,31 @@ end
 
 local liveRows = {} -- quest row frames matched on the current scan
 
+--- A Blizzard quest log row's own "track" checkbox, if it has one: a CheckButton child (the
+-- map's quest log), or a texture region named like "...Check" (the classic quest log's tracked
+-- mark). Read off the row itself rather than assumed at some offset, since its position is what
+-- our button needs to stay clear of.
+local function findRowCheck(row)
+    local ok, kids = pcall(function() return { row:GetChildren() } end)
+    if ok then
+        for _, c in ipairs(kids) do
+            local okType, kind = pcall(c.GetObjectType, c)
+            if okType and kind == "CheckButton" then
+                return c
+            end
+        end
+    end
+    local okRegions, regions = pcall(function() return { row:GetRegions() } end)
+    if okRegions then
+        for _, r in ipairs(regions) do
+            local okName, name = pcall(r.GetName, r)
+            if okName and type(name) == "string" and name:lower():find("check") then
+                return r
+            end
+        end
+    end
+end
+
 --- Recursively scans a frame tree for FontString regions whose text matches a tracked quest's
 -- title (see trackedTitles), and places our button on whichever frame shows it (its regions
 -- include that title, so that frame is the quest's own row). Used for both the Blizzard tracker
@@ -866,6 +891,12 @@ local function scanFrameForTitles(root, titles, exclude, depth, stats)
         stats.depthLimited = true
         return stats
     end
+    -- "subtree": skip this frame and everything under it (the quest details view, which has its
+    -- own dedicated button - see updateQuestDetailsButton); true: don't place a button directly
+    -- on this frame, but still look under it (Questie's own tracker rows).
+    if exclude and exclude[root] == "subtree" then
+        return stats
+    end
     if root.GetRegions and not (exclude and exclude[root]) then
         local ok, regions = pcall(function() return { root:GetRegions() } end)
         if ok then
@@ -883,10 +914,20 @@ local function scanFrameForTitles(root, titles, exclude, depth, stats)
                                 stats.matches[#stats.matches + 1] = { name = ok3 and name or nil,
                                     quest = ns:GetQuestName(questID) }
                             end
+                            stats.firstRow = stats.firstRow or root
                             local button = getTrackerButton(root)
                             button.questID = questID
                             button:ClearAllPoints()
-                            button:SetPoint("LEFT", r, "RIGHT", ROW_BUTTON_GAP, 0)
+                            -- Under the row's own track checkbox when it has one (the map's quest
+                            -- log): the space after the title is where Spoken's play button and
+                            -- the quest type tag ("(Dungeon)") go, so any gap from the title lands
+                            -- on one of them. Below the checkbox, on the objective line, is clear.
+                            local check = findRowCheck(root)
+                            if check then
+                                button:SetPoint("TOP", check, "BOTTOM", 0, -1)
+                            else
+                                button:SetPoint("LEFT", r, "RIGHT", ROW_BUTTON_GAP, 0)
+                            end
                             button:Show()
                             liveRows[root] = true
                         end
@@ -956,6 +997,76 @@ local function updateQuestieTrackerButtons()
     return questieRows
 end
 
+--- The quest log's details view (one quest's full text, with a "Back" button): its own frame, if
+-- this client has one, and its Back button. The Back button is looked up by name first, then by
+-- its text, since where it lives inside the details frame has moved between client versions.
+local function findQuestDetails()
+    local details = QuestMapFrame and QuestMapFrame.DetailsFrame
+    if not details then
+        return nil
+    end
+    local back = details.BackButton or (details.BackFrame and details.BackFrame.BackButton)
+    if not back then
+        local label = BACK or "Back"
+        local function search(f, depth)
+            if depth > 3 or back then
+                return
+            end
+            local ok, kids = pcall(function() return { f:GetChildren() } end)
+            if not ok then
+                return
+            end
+            for _, c in ipairs(kids) do
+                local okText, text = pcall(c.GetText, c)
+                if okText and text == label then
+                    back = c
+                    return
+                end
+                search(c, depth + 1)
+            end
+        end
+        search(details, 0)
+    end
+    return details, back
+end
+
+--- The quest the details view is showing.
+local function detailsQuestID(details)
+    local questID = C_QuestLog and C_QuestLog.GetSelectedQuest and C_QuestLog.GetSelectedQuest()
+    if questID and questID > 0 then
+        return questID
+    end
+    if details.questID then
+        return details.questID
+    end
+    local index = GetQuestLogSelection and GetQuestLogSelection()
+    local info = index and index > 0 and C_QuestLog and C_QuestLog.GetInfo and C_QuestLog.GetInfo(index)
+    return info and info.questID
+end
+
+--- A button in the details view's own top row, right after "Back" - the row where addons like
+-- Spoken put their own buttons for that quest. Its own placement rather than the generic text
+-- scan's: that scan stops 6 frames deep, and the details text sits deeper than that inside the
+-- map, so it never reached the title there at all.
+-- @return the details frame while it's shown (for the generic scan to skip entirely), or nil
+local function updateQuestDetailsButton()
+    local details, back = findQuestDetails()
+    if not (details and back and details:IsVisible()) then
+        return nil
+    end
+    local questID = detailsQuestID(details)
+    if questID then
+        local button = getTrackerButton(details)
+        button.questID = questID
+        button:SetSize(18, 18)
+        button:ClearAllPoints()
+        button:SetPoint("LEFT", back, "RIGHT", 8, 0)
+        button:Show()
+        liveRows[details] = true
+    end
+    return details
+end
+
 --- Hides any button whose row wasn't matched on the latest scan (the quest is no longer tracked,
 -- the window closed, or a tracker rebuilt its rows).
 local function updateTrackerButtons()
@@ -965,6 +1076,10 @@ local function updateTrackerButtons()
     -- still reach a row Questie's own scan missed (not a "quest" line, or not visible) by
     -- recursing past it, same as any other frame.
     local questieRows = updateQuestieTrackerButtons()
+    local details = updateQuestDetailsButton()
+    if details then
+        questieRows[details] = "subtree"
+    end
     local titles = trackedTitles()
     if next(titles) then
         if ObjectiveTrackerFrame and ObjectiveTrackerFrame:IsVisible() then
@@ -1317,6 +1432,15 @@ local function slashHandler(msg)
         ns:Print(frameInfo("QuestLogFrame"))
         ns:Print(frameInfo("Questie_BaseFrame"))
         ns:Print("linePool1: " .. (_G.linePool1 and "exists" or "doesn't exist"))
+        local details, back = findQuestDetails()
+        if details then
+            local okShown, shown = pcall(details.IsVisible, details)
+            ns:Print(("Quest details view: exists, %s; Back button %s; quest shown: %s"):format(
+                (okShown and shown) and "visible" or "hidden", back and "found" or "NOT found",
+                tostring(detailsQuestID(details))))
+        else
+            ns:Print("Quest details view: QuestMapFrame.DetailsFrame doesn't exist")
+        end
         local titles = trackedTitles()
         local known = 0
         for _ in pairs(titles) do
@@ -1331,6 +1455,36 @@ local function slashHandler(msg)
                 ns:Print(("  %d. %s -> %s"):format(i, m.name or "<unnamed frame>", m.quest))
                 if i >= 8 then
                     break
+                end
+            end
+            -- What the first matched row is made of, so a placement that still misses can be
+            -- fixed from what's actually there instead of another guess.
+            local row = stats.firstRow
+            if row then
+                local check = findRowCheck(row)
+                ns:Print("First matched row: track checkbox " .. (check and "found" or "NOT found"))
+                local function describe(o)
+                    local okType, kind = pcall(o.GetObjectType, o)
+                    local okName, name = pcall(o.GetName, o)
+                    local okText, text = pcall(function() return o.GetText and o:GetText() end)
+                    local okShown, shown = pcall(o.IsShown, o)
+                    return ("%s %s%s%s"):format(okType and tostring(kind) or "?",
+                        okName and name or "<unnamed>", (okShown and not shown) and " (hidden)" or "",
+                        (okText and type(text) == "string" and text ~= "") and (" %q"):format(text:sub(1, 25)) or "")
+                end
+                local okKids, kids = pcall(function() return { row:GetChildren() } end)
+                for n, c in ipairs(okKids and kids or {}) do
+                    ns:Print("  child: " .. describe(c))
+                    if n >= 8 then
+                        break
+                    end
+                end
+                local okRegions, regions = pcall(function() return { row:GetRegions() } end)
+                for n, r in ipairs(okRegions and regions or {}) do
+                    ns:Print("  region: " .. describe(r))
+                    if n >= 8 then
+                        break
+                    end
                 end
             end
         elseif known == 0 then

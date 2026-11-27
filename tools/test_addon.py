@@ -15,9 +15,11 @@ local printed = {}
 _G.__printed = printed
 
 local function newObject(kind, name)
-    local o = { __kind = kind, __scripts = {}, __shown = kind ~= "Frame" or true, __text = "", __checked = false,
-                __min = 0, __max = 0, __value = 0, __width = 300, __height = 400 }
+    local o = { __kind = kind, __name = name, __scripts = {}, __shown = kind ~= "Frame" or true, __text = "",
+                __checked = false, __min = 0, __max = 0, __value = 0, __width = 300, __height = 400 }
     local methods = {}
+    function methods:GetName() return self.__name end
+    function methods:GetObjectType() return self.__kind end
     function methods:SetScript(event, fn) self.__scripts[event] = fn end
     function methods:GetScript(event) return self.__scripts[event] end
     function methods:HookScript(event, fn) self.__scripts[event] = fn end
@@ -149,6 +151,11 @@ ObjectiveTrackerFrame = CreateFrame("Frame", "ObjectiveTrackerFrame")
 -- same way as the tracker. Starts hidden (the map is closed at login), unlike the tracker.
 QuestMapFrame = CreateFrame("Frame", "QuestMapFrame")
 QuestMapFrame:Hide()
+-- Its details view (one quest's full text): a frame with a "Back" button, as on this client.
+QuestMapFrame.DetailsFrame = CreateFrame("Frame", nil, QuestMapFrame)
+QuestMapFrame.DetailsFrame.BackButton = CreateFrame("Button", nil, QuestMapFrame.DetailsFrame)
+QuestMapFrame.DetailsFrame.BackButton:SetText("Back")
+QuestMapFrame.DetailsFrame:Hide()
 -- Stand-in for the World Map itself: scanned too, since whatever draws its quest list (Blizzard's
 -- own, or an addon reparented into it) should be a descendant of it. Also starts hidden.
 WorldMapFrame = CreateFrame("Frame", "WorldMapFrame")
@@ -214,6 +221,7 @@ C_QuestLog = {
     GetTitleForQuestID = function() return nil end,
     GetNumQuestLogEntries = function() return #__questLog end,
     GetInfo = function(i) return __questLog[i] end,
+    GetSelectedQuest = function() return __selectedQuest end,
 }
 local mapNames = { [1436] = "Westfall", [1429] = "Elwynn Forest", [1415] = "Eastern Kingdoms", [1411] = "Durotar",
                    [9999] = "Sentinel Hill" }
@@ -1275,6 +1283,60 @@ def main():
         return result""")
     check(worldmap_placed == "109",
           "a quest list anywhere under WorldMapFrame gets a button too, not just under QuestMapFrame (%s)" % worldmap_placed)
+
+    under_check = lua_do("""local ns = ...
+        -- A map quest log row with its own track checkbox: the button goes under the checkbox,
+        -- clear of whatever sits after the title (Spoken's play button, the "(Dungeon)" tag).
+        __questLog = { {questID = 109} }
+        QuestMapFrame:Show()
+        __checkRow = __addTrackerBlock("[1] " .. ns:GetQuestName(109), QuestMapFrame)
+        __checkRow.__check = CreateFrame("CheckButton", nil, __checkRow)
+        __fireTickers()
+        local b
+        for _, c in ipairs(__checkRow.__children) do
+            if c.__kind == "Button" and c.questID then b = c end
+        end
+        local result = tostring(b and b.__point[1]) .. " " .. tostring(b and b.__point[2] == __checkRow.__check)
+            .. " " .. tostring(b and b.__point[3])
+        wipe(__questLog)
+        QuestMapFrame:Hide()
+        return result""")
+    check(under_check == "TOP true BOTTOM",
+          "a quest log row's button sits under its own track checkbox, not after the title (%s)" % under_check)
+
+    details = lua_do("""local ns = ...
+        -- The details view (one quest's text, with a Back button): a button in its top row,
+        -- right after Back, for the quest shown - and no second one from the generic scan on the
+        -- title text inside it.
+        __questLog = { {questID = 109} }
+        __selectedQuest = 109
+        QuestMapFrame:Show()
+        QuestMapFrame.DetailsFrame:Show()
+        __detailsTitle = __addTrackerBlock(ns:GetQuestName(109), QuestMapFrame.DetailsFrame)
+        __fireTickers()
+        local b
+        for _, c in ipairs(QuestMapFrame.DetailsFrame.__children) do
+            if c.__kind == "Button" and c.questID then b = c end
+        end
+        local titleButtons = 0
+        for _, c in ipairs(__detailsTitle.__children or {}) do
+            if c.__kind == "Button" and c.questID then titleButtons = titleButtons + 1 end
+        end
+        local placed = tostring(b and b.questID) .. " " .. tostring(b and b.__point[2] == QuestMapFrame.DetailsFrame.BackButton)
+            .. " " .. tostring(b and b:IsShown()) .. " " .. titleButtons
+        if b then b:GetScript("OnClick")(b) end
+        local v = ns:GetInspected()
+        placed = placed .. " " .. ns.selectedArea .. " " .. tostring(v.questID)
+        ns:CloseInspector()
+        QuestMapFrame.DetailsFrame:Hide()
+        __fireTickers()
+        placed = placed .. " " .. tostring(b and b:IsShown())
+        wipe(__questLog)
+        __selectedQuest = nil
+        QuestMapFrame:Hide()
+        return placed""")
+    check(details == "109 true true 0 12 109 false",
+          "the details view gets a button right after Back, opens its quest, hides with it, and no duplicate on its title (%s)" % details)
 
     lua_do("local ns = ... SlashCmdList.STORYLINES('trackerdebug')")
     check(True, "/stl trackerdebug runs without errors with nothing tracked")
