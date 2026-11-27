@@ -792,6 +792,12 @@ end
 --   needed there.
 ---------------------------------------------------------------------------
 
+-- Gap from the title text (or, on Questie's tracker, past its own title area) to our button.
+-- Wide enough to clear a single icon-sized button Questie or an addon like Spoken already put
+-- there - a real, reported overlap, not just a cosmetic nitpick, since the icons can render right
+-- on top of each other and look like only one button is there at all.
+local ROW_BUTTON_GAP = 20
+
 local trackerButtons = setmetatable({}, { __mode = "k" }) -- quest row frame -> button
 
 local function onTrackerButtonClick(button)
@@ -875,7 +881,7 @@ local function scanFrameForTitles(root, titles, depth, stats)
                             local button = getTrackerButton(root)
                             button.questID = questID
                             button:ClearAllPoints()
-                            button:SetPoint("LEFT", r, "RIGHT", 4, 0)
+                            button:SetPoint("LEFT", r, "RIGHT", ROW_BUTTON_GAP, 0)
                             button:Show()
                             liveRows[root] = true
                         end
@@ -916,11 +922,12 @@ local function updateQuestieTrackerButtons()
             local button = getTrackerButton(line)
             button.questID = line.Quest.Id
             button:ClearAllPoints()
-            -- Anchored to the title text alone. An earlier attempt anchored past line.playButton
-            -- instead, assuming it sits where upstream Questie's source places it (and is always
-            -- positioned even when hidden) - wrong for this client's actual tracker, and broke
-            -- placement rather than just leaving the cosmetic overlap. Reverted; see commit history.
-            button:SetPoint("LEFT", line.label, "RIGHT", 4, 0)
+            -- Anchored to the title text, past a fixed gap (ROW_BUTTON_GAP) rather than Questie's
+            -- own play button frame: an earlier attempt anchored to that instead, assuming it
+            -- sits where upstream Questie's source places it (and stays positioned even hidden) -
+            -- wrong for this client's actual tracker, and broke placement outright rather than
+            -- just leaving the overlap. Reverted; see commit history.
+            button:SetPoint("LEFT", line.label, "RIGHT", ROW_BUTTON_GAP, 0)
             button:Show()
             liveRows[line] = true
         end

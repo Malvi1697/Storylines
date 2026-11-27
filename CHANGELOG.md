@@ -28,10 +28,10 @@ All notable changes to Storylines. The newest version is at the top.
   at. It now also scans Questie's tracker directly, using the questID Questie already attaches to
   each quest line - more reliable than title matching, where it applies.
 - Favorite stars were barely visible; they're a little bigger now.
-- **Still no button in the quest list next to the World Map.** Two attempts at this didn't pan
-  out (one assumed it was Questie's tracker redocked, keyed off the same quest lines; it wasn't).
-  The title-matching scan that already covers Blizzard's tracker now also scans WorldMapFrame
-  itself, whatever draws that list (Blizzard's own, or an addon's) should be a descendant of it.
+- **The button could land right on top of an icon an addon like Spoken already put on the same
+  row** (tracker, World Map quest list, or Questie's tracker), reading as if there were only one
+  button there at all. It was always clickable - just invisible under the other icon. Moved
+  further over to clear a single icon-sized button there.
 
 ## [1.0.8] - 2026-11-19
 
