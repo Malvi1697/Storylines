@@ -30,11 +30,10 @@ All notable changes to Storylines. The newest version is at the top.
 - Favorite stars were barely visible; they're a little bigger now.
 - **The button could land right on top of an icon an addon like Spoken already put on the same
   row**, reading as if there were only one button there at all (it was always clickable - just
-  invisible under the other icon). On Questie's tracker specifically, a title-relative gap alone
-  couldn't fix this: Questie's own icons sit at a fixed distance from the tracker's own right edge
-  (so the tracker fits its longest title), not from each row's own title, which varies. The button
-  now reads that position directly once it's available, falling back to the old title-relative
-  placement before it is (e.g. the very first draw).
+  invisible under the other icon). Widened the gap from the title text to clear a single
+  icon-sized button there. Not a complete fix - it can still land close to, or on, whatever comes
+  after that one icon on a long enough title - but it's an improvement without the risk of a more
+  precise placement that was tried and made things worse instead (see commit history).
 
 ## [1.0.8] - 2026-11-19
 

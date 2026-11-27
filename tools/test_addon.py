@@ -1308,33 +1308,13 @@ def main():
     check(questie_placed == "true 109 false",
           "a button is placed on a Questie quest line by its questID, not on a zone header line (%s)" % questie_placed)
 
-    anchor_fallback = lua_do("""
+    anchor = lua_do("""
         local function button(line)
             for _, c in ipairs(line.__children) do if c.__kind == "Button" and c.questID then return c end end
         end
         local b = button(__questieSideLine)
         return b.__point[2] == __questieSideLine.label""")
-    check(anchor_fallback,
-          "falls back to anchoring on the title text when the tracker's own geometry isn't available yet (%s)" % anchor_fallback)
-
-    anchor_positioned = lua_do("""local ns = ...
-        -- Once the tracker and the row have been laid out (real GetRight/GetBottom values),
-        -- the button is placed from the tracker's own right edge, not the (1x1) row frame or the
-        -- title - consistent regardless of how long any given row's title is.
-        Questie_BaseFrame.__right = 500
-        __questieSideLine.label.__bottom = 300
-        local function button(line)
-            for _, c in ipairs(line.__children) do if c.__kind == "Button" and c.questID then return c end end
-        end
-        __fireTickers()
-        local b = button(__questieSideLine)
-        local result = tostring(b.__point[1]) .. " " .. tostring(b.__point[2] == UIParent) .. " "
-            .. tostring(b.__point[3]) .. " " .. b.__point[4] .. " " .. b.__point[5]
-        Questie_BaseFrame.__right = nil
-        __questieSideLine.label.__bottom = nil
-        return result""")
-    check(anchor_positioned == "BOTTOMRIGHT true BOTTOMLEFT %d 300" % (500 - 120),
-          "once laid out, anchors from the tracker's own right edge instead (%s)" % anchor_positioned)
+    check(anchor, "the button anchors to the title text (geometry-based placements were tried and reverted - see commit history) (%s)" % anchor)
 
     lua_do("""
         local function button(line)
