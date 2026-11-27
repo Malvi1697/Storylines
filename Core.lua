@@ -1320,6 +1320,32 @@ local function slashHandler(msg)
         else
             ns:Print("WorldMapFrame isn't visible right now - open the map's quest list, then run this again.")
         end
+        -- Checks the one assumption the Questie-tracker placement relies on: that a quest's own
+        -- objective line is simply the next pool entry. Prints a sample of "quest" lines and what
+        -- actually follows them, since that's held for some views (the floating tracker) but
+        -- apparently not others (a bigger, multi-zone list) - this says which, instead of guessing.
+        local shown = 0
+        local i = 1
+        while shown < 10 do
+            local line = _G["linePool" .. i]
+            if not line then
+                break
+            end
+            if line.mode == "quest" and line.Quest and line:IsVisible() then
+                local nextLine = _G["linePool" .. (i + 1)]
+                local nextDesc
+                if not nextLine then
+                    nextDesc = "<no such line>"
+                else
+                    local ok, text = pcall(nextLine.label and nextLine.label.GetText, nextLine.label)
+                    nextDesc = ("mode=%s, shown=%s, text=%q"):format(tostring(nextLine.mode),
+                        tostring(nextLine:IsVisible()), (ok and text) and text:sub(1, 40) or "<none>")
+                end
+                ns:Print(("linePool%d (quest %d) -> linePool%d: %s"):format(i, line.Quest.Id, i + 1, nextDesc))
+                shown = shown + 1
+            end
+            i = i + 1
+        end
     elseif cmd == "options" or cmd == "config" or cmd == "settings" then
         ns:OpenOptions()
     elseif cmd == "zone" or cmd == "z" then
