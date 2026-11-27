@@ -4,6 +4,13 @@ All notable changes to Storylines. The newest version is at the top.
 
 ## [Unreleased]
 
+### Added
+- **Favorites.** Click a quest's star (next to any quest, in any list) to add it to a new
+  Favorites view (button next to Quest Plan). Unlike Quest Plan, it includes quests you haven't
+  picked up yet, so it's a list you build yourself of what you want to do next, wherever it is.
+  Completed favorites stay listed, struck through, until you remove them. Options → Maintenance
+  has a "Clear favorites" button, same as ignored quests.
+
 ### Fixed
 - **Still no tracker button for Questie users.** 1.0.8's fix only covered Blizzard's own tracker.
   Questie replaces it with its own separate tracker UI, which the title-matching scan never looks

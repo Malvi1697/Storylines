@@ -204,6 +204,24 @@ local function CreateList(parent, initRow, updateRow)
     return list
 end
 
+--- The small per-row star toggle (only shown on quest rows; see SetRow's opts.favoritable).
+-- A separate button rather than a modifier-click, so it never changes what clicking or
+-- right-clicking the row itself does.
+local function onFavoriteButtonClick(button)
+    local questID = button.questID
+    if not questID then
+        return
+    end
+    ns:SetQuestFavorite(questID, not ns:IsQuestFavorite(questID))
+    ns:RefreshUI(true)
+end
+
+local function onFavoriteButtonEnter(button)
+    GameTooltip:SetOwner(button, "ANCHOR_LEFT")
+    GameTooltip:SetText(ns:IsQuestFavorite(button.questID) and "Remove from Favorites" or "Add to Favorites")
+    GameTooltip:Show()
+end
+
 local function InitRow(row)
     row.selected = row:CreateTexture(nil, "BACKGROUND")
     row.selected:SetAllPoints()
@@ -214,9 +232,20 @@ local function InitRow(row)
     row.icon:SetSize(14, 14)
     row.icon:SetPoint("LEFT", 4, 0)
 
+    row.favorite = CreateFrame("Button", nil, row)
+    row.favorite:SetSize(14, 14)
+    row.favorite:SetPoint("RIGHT", -4, 0)
+    row.favorite.icon = row.favorite:CreateTexture(nil, "ARTWORK")
+    row.favorite.icon:SetAllPoints()
+    row.favorite.icon:SetTexture("Interface\\Common\\FavoritesIcon")
+    row.favorite:SetScript("OnClick", onFavoriteButtonClick)
+    row.favorite:SetScript("OnEnter", onFavoriteButtonEnter)
+    row.favorite:SetScript("OnLeave", GameTooltip_Hide)
+    row.favorite:Hide()
+
     row.right = row:CreateFontString(nil, "ARTWORK")
     row.right:SetFontObject(ns:Font("GameFontHighlightSmall"))
-    row.right:SetPoint("RIGHT", -4, 0)
+    row.right:SetPoint("RIGHT", row.favorite, "LEFT", -6, 0)
     row.right:SetJustifyH("RIGHT")
 
     row.text = row:CreateFontString(nil, "ARTWORK")
@@ -259,6 +288,18 @@ local function SetRow(row, opts)
     local c = opts.color or COLOR_WHITE
     row.text:SetTextColor(c[1], c[2], c[3])
     row.right:SetText(opts.right or "")
+    if opts.favoritable then
+        row.favorite.questID = opts.questID
+        if opts.favorited then
+            row.favorite.icon:SetVertexColor(1, 0.82, 0, 1)
+        else
+            row.favorite.icon:SetVertexColor(0.6, 0.6, 0.6, 0.35)
+        end
+        row.favorite:Show()
+    else
+        row.favorite.questID = nil
+        row.favorite:Hide()
+    end
     if opts.strike then
         local width = row.text:GetStringWidth()
         local maxWidth = row.text:GetWidth()
@@ -767,6 +808,31 @@ local function BuildPlanItems()
     return items, plan
 end
 
+--- Builds the "Favorites" item list from ns:GetFavoriteQuests(): every starred quest, grouped by
+-- zone, whether or not it's in your log yet. Reuses the "side" row type, same as Quest Plan.
+local function BuildFavoriteItems()
+    local zones = ns:GetFavoriteQuests()
+    local items, total = {}, 0
+    if #zones == 0 then
+        items[#items + 1] = { type = "note", text = "No favorites yet. Click a quest's star to add it here." }
+        return items, 0, 0
+    end
+    for _, zone in ipairs(zones) do
+        if #items > 0 then
+            items[#items + 1] = { type = "spacer" }
+        end
+        items[#items + 1] = { type = "header", count = #zone.quests,
+            icon = (zone.areaID and zone.areaID == ns.currentArea) and ICON_HERE or nil,
+            text = zone.areaID and ns:GetZoneName(zone.areaID) or "Other" }
+        for _, q in ipairs(zone.quests) do
+            items[#items + 1] = { type = "side", questID = q.questID, state = q.state, story = q.story,
+                storyName = q.story and q.story.name or nil }
+            total = total + 1
+        end
+    end
+    return items, total, #zones
+end
+
 --- Quest icon like the game's: yellow "?" ready to turn in, grey "?" in progress,
 -- yellow "!" can be picked up now, grey "!" not available yet.
 -- @return icon, desaturated, availability ("available" / "locked" / "reputation" / "level" / "skill" for quests
@@ -865,6 +931,9 @@ local function UpdateStoryRow(row, item)
             strike = item.state == ns.STATE_DONE,
             selected = isInspected(item),
             right = right,
+            favoritable = true,
+            favorited = ns:IsQuestFavorite(item.questID),
+            questID = item.questID,
         })
     elseif item.type == "sideHeader" then
         SetRow(row, {
@@ -1331,6 +1400,21 @@ local function CreateMainFrame()
     end)
     planButton:SetScript("OnLeave", GameTooltip_Hide)
 
+    local favoritesButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    favoritesButton:SetSize(90, 22)
+    favoritesButton:SetPoint("RIGHT", planButton, "LEFT", -8, 0)
+    favoritesButton:SetText("Favorites")
+    favoritesButton:SetScript("OnClick", function()
+        ns:ShowFavorites()
+    end)
+    favoritesButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Quests you've starred, wherever they are - a list to plan around,", 1, 1, 1, true)
+        GameTooltip:AddLine("whether or not they're in your log yet.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    favoritesButton:SetScript("OnLeave", GameTooltip_Hide)
+
     f:SetScript("OnShow", function()
         ns:RefreshUI()
     end)
@@ -1412,6 +1496,7 @@ function ns:SelectArea(areaID)
         return
     end
     self.planMode = false
+    self.favoritesMode = false
     local changed = self.selectedArea ~= areaID
     self.selectedArea = areaID
     if frame and frame:IsShown() then
@@ -1424,7 +1509,18 @@ end
 function ns:ShowPlan()
     self:ShowUI()
     self:ClearSearch()
+    self.favoritesMode = false
     self.planMode = true
+    self:RefreshUI()
+end
+
+--- Opens (or switches to) the "Favorites" view: every starred quest, grouped by zone, whether or
+-- not it's in your log yet (see ns:GetFavoriteQuests).
+function ns:ShowFavorites()
+    self:ShowUI()
+    self:ClearSearch()
+    self.planMode = false
+    self.favoritesMode = true
     self:RefreshUI()
 end
 
@@ -1446,6 +1542,18 @@ function ns:RefreshUI(keepStoryOffset, skipInspector)
     frame.zoneList:SetItems(BuildZoneItems(), true)
     if areaChanged then
         ScrollZoneIntoView(self.selectedArea)
+    end
+
+    if self.favoritesMode then
+        local items, totalQuests, totalZones = BuildFavoriteItems()
+        frame.zoneTitle:SetText("Favorites")
+        frame.zoneSummary:SetText(("Quests: |cffffffff%d|r    Zones: |cffffffff%d|r"):format(totalQuests, totalZones))
+        frame.progressBar:SetValue(0)
+        frame.storyList:SetItems(items, keepStoryOffset)
+        if not skipInspector and self.RefreshInspector then
+            self:RefreshInspector(true)
+        end
+        return
     end
 
     if self.planMode then
@@ -1509,6 +1617,7 @@ function ns:SetSearch(text)
     self.searchText, self.searchRaw = search, text
     if search then
         self.planMode = false
+        self.favoritesMode = false
     end
     if frame and frame:IsShown() then
         self:RefreshUI(false)

@@ -45,6 +45,7 @@ local defaults = {
     ignoredQuests = {},
     ignoredStories = {},
     collapsedGroups = { [3] = true, [4] = true },
+    favorites = {},
 }
 
 local function applyDefaults(db, src)
@@ -68,7 +69,7 @@ end
 
 --- Puts every setting back to its default; keeps the ignored lists and collapsed groups.
 function ns:ResetSettings()
-    local keep = { ignoredQuests = true, ignoredStories = true, collapsedGroups = true }
+    local keep = { ignoredQuests = true, ignoredStories = true, collapsedGroups = true, favorites = true }
     local minimapAngle = self.db.minimap and self.db.minimap.angle
     for k in pairs(self.db) do
         if not keep[k] then
@@ -86,6 +87,49 @@ function ns:ClearIgnored()
     if self.RefreshUI then
         self:RefreshUI(true)
     end
+end
+
+function ns:IsQuestFavorite(questID)
+    return self.db.favorites[questID] and true or false
+end
+
+function ns:SetQuestFavorite(questID, favorite)
+    self.db.favorites[questID] = favorite or nil
+end
+
+function ns:ClearFavorites()
+    wipe(self.db.favorites)
+    if self.RefreshUI then
+        self:RefreshUI(true)
+    end
+end
+
+--- Every favorited quest still valid for this character, grouped by zone (zone-less ones, e.g. a
+-- quest whose storyline isn't filed under a real zone, are grouped under a nil areaID).
+-- @return list of { areaID, quests = { questID, state, story } }, sorted by zone name
+function ns:GetFavoriteQuests()
+    local byZone, order = {}, {}
+    for questID in pairs(self.db.favorites) do
+        local shown, state = self:ResolveStep(questID)
+        if shown then
+            local list = self.storiesByQuest[questID]
+            local story = list and list[1]
+            local areaID = (story and story.zone) or self.sideZoneByQuest[questID]
+            local group = byZone[areaID]
+            if not group then
+                group = { areaID = areaID, quests = {} }
+                byZone[areaID] = group
+                order[#order + 1] = group
+            end
+            table.insert(group.quests, { questID = questID, state = state, story = story })
+        end
+    end
+    table.sort(order, function(a, b)
+        local an = a.areaID and self:GetZoneName(a.areaID) or "\255"
+        local bn = b.areaID and self:GetZoneName(b.areaID) or "\255"
+        return an < bn
+    end)
+    return order
 end
 
 ---------------------------------------------------------------------------

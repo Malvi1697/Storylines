@@ -301,6 +301,14 @@ local function IgnoredText()
         quests, quests == 1 and "" or "s")
 end
 
+local function FavoritesText()
+    local quests = 0
+    for _ in pairs(ns.db.favorites) do
+        quests = quests + 1
+    end
+    return ("Favorites: %d quest%s"):format(quests, quests == 1 and "" or "s")
+end
+
 local function Build()
     built = true
     local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
@@ -393,6 +401,14 @@ local function Build()
         end)
     table.insert(refreshers, function()
         ignoredRow.label:SetText(IgnoredText())
+    end)
+    local _, favoritesRow = Button(col, FavoritesText(), "Quests you starred by clicking their star, wherever they're listed.",
+        "Clear favorites", function()
+            ns:ClearFavorites()
+            Refresh()
+        end)
+    table.insert(refreshers, function()
+        favoritesRow.label:SetText(FavoritesText())
     end)
     Button(col, "All Storylines settings", "Puts every setting back to its default. Your ignored quests are kept.",
         "Reset to defaults", function()
