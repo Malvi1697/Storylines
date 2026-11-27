@@ -1095,6 +1095,57 @@ local function requestRefresh()
 end
 ns.RequestRefresh = requestRefresh
 
+---------------------------------------------------------------------------
+-- What's new: a one-time popup when the addon updates, summarizing new
+-- features in plain language (see Data/WhatsNew.lua) - not CHANGELOG.md's
+-- more technical wording.
+---------------------------------------------------------------------------
+
+StaticPopupDialogs["STORYLINES_WHATS_NEW"] = {
+    button1 = OKAY or "Okay",
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    showAlert = true,
+}
+
+--- Shows what changed since the player last saw this (by version, not CHANGELOG.md), once per
+-- update. Does nothing on a brand new install (nothing to compare to) or if nothing changed.
+function ns:CheckWhatsNew()
+    local getMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local version = getMetadata and getMetadata(ADDON_NAME, "Version")
+    local history = ns.WhatsNew
+    if not version or not history or not history[1] then
+        return
+    end
+    local last = self.db.lastSeenVersion
+    if last and last ~= version then
+        local lines, foundLast = {}, false
+        for _, entry in ipairs(history) do
+            if entry.version == last then
+                foundLast = true
+                break
+            end
+            for _, line in ipairs(entry.lines) do
+                lines[#lines + 1] = "- " .. line
+            end
+        end
+        if not foundLast then
+            -- An old or unrecognized version (e.g. skipped several updates): just the latest entry.
+            wipe(lines)
+            for _, line in ipairs(history[1].lines) do
+                lines[#lines + 1] = "- " .. line
+            end
+        end
+        if #lines > 0 then
+            local popup = StaticPopupDialogs["STORYLINES_WHATS_NEW"]
+            popup.text = ("Storylines %s - what's new:\n\n%s"):format(version, table.concat(lines, "\n"))
+            StaticPopup_Show("STORYLINES_WHATS_NEW")
+        end
+    end
+    self.db.lastSeenVersion = version
+end
+
 events:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON_NAME then
@@ -1114,6 +1165,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
             ns:InitMinimapButton()
         end
         hookQuestTracker()
+        ns:CheckWhatsNew()
     elseif event == "QUEST_TURNED_IN" then
         ns:OnQuestTurnedIn(arg1)
         ns:CheckFollowUpReputation(arg1)

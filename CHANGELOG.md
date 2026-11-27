@@ -15,6 +15,8 @@ All notable changes to Storylines. The newest version is at the top.
 - 36 quests recovered for The Drowned City, Krol'dok Stronghold, Alcaz Prison and Blackmaw Hold,
   now that QuestieDB has given them real zone IDs and their first quests (4 new storylines, 10
   new side quests).
+- **What's new popup.** The first time you log in after an update, a short popup summarizes what
+  changed, in plain language - shown once, not on a fresh install.
 
 ### Changed
 - **The tracker button is a book icon now**, not an arrow - the old one read as a second play

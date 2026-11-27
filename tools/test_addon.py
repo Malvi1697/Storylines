@@ -87,6 +87,12 @@ function CreateFrame(kind, name, parent, template)
 end
 
 UIParent = CreateFrame("Frame", "UIParent")
+-- Addon metadata (version) and the StaticPopup system, for ns:CheckWhatsNew.
+__version = nil
+function GetAddOnMetadata(_, field) if field == "Version" then return __version end end
+StaticPopupDialogs = {}
+__shownPopups = {}
+function StaticPopup_Show(name) table.insert(__shownPopups, name); return {} end
 __skills = {}
 function GetNumSkillLines() return #__skills end
 function GetSkillLineInfo(i) local l = __skills[i] return l[1], l[2], l[3], l[4] end
@@ -1455,6 +1461,55 @@ def main():
         views, with_lines, deepest))
     check(n_problems == "0", "the tree shows every quest of every storyline once, for every character (%s)" % (
         examples or "no problems"))
+
+    print("What's New:")
+    # A temporary 2-version history, so the "skipped a version" and "unrecognized old version"
+    # paths are both exercised regardless of how many real entries ns.WhatsNew happens to have.
+    fresh_install = lua_do("""local ns = ...
+        __realWhatsNew = ns.WhatsNew
+        ns.WhatsNew = {
+            { version = "1.0.3", lines = { "Line A" } },
+            { version = "1.0.2", lines = { "Line B" } },
+        }
+        __version = "1.0.3"
+        wipe(__shownPopups)
+        ns.db.lastSeenVersion = nil
+        ns:CheckWhatsNew()
+        return tostring(#__shownPopups) .. " " .. tostring(ns.db.lastSeenVersion)""")
+    check(fresh_install == "0 1.0.3", "a brand new install just remembers the version, no popup (%s)" % fresh_install)
+
+    same_version = lua_do("""local ns = ...
+        wipe(__shownPopups)
+        ns.db.lastSeenVersion = "1.0.3"
+        ns:CheckWhatsNew()
+        return tostring(#__shownPopups) .. " " .. tostring(ns.db.lastSeenVersion)""")
+    check(same_version == "0 1.0.3", "no popup when already on the last-seen version (%s)" % same_version)
+
+    skipped = lua_do("""local ns = ...
+        wipe(__shownPopups)
+        ns.db.lastSeenVersion = "1.0.2"
+        ns:CheckWhatsNew()
+        local popup = StaticPopupDialogs["STORYLINES_WHATS_NEW"]
+        return tostring(#__shownPopups) .. " " .. tostring(ns.db.lastSeenVersion) .. " "
+            .. tostring(popup.text:find("Line A", 1, true) ~= nil) .. " "
+            .. tostring(popup.text:find("Line B", 1, true) ~= nil)""")
+    check(skipped == "1 1.0.3 true false",
+          "updating shows what's new since the last seen version, not older entries already seen (%s)" % skipped)
+
+    unknown_old = lua_do("""local ns = ...
+        wipe(__shownPopups)
+        ns.db.lastSeenVersion = "0.9.0"
+        ns:CheckWhatsNew()
+        local popup = StaticPopupDialogs["STORYLINES_WHATS_NEW"]
+        local result = tostring(#__shownPopups) .. " "
+            .. tostring(popup.text:find("Line A", 1, true) ~= nil) .. " "
+            .. tostring(popup.text:find("Line B", 1, true) ~= nil)
+        ns.WhatsNew = __realWhatsNew
+        ns.db.lastSeenVersion = nil
+        __version = nil
+        return result""")
+    check(unknown_old == "1 true false",
+          "an unrecognized old version (skipped many updates) falls back to just the latest entry (%s)" % unknown_old)
 
     print("Data sanity:")
     bad = lua_do("""local ns = ...

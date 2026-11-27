@@ -87,6 +87,8 @@ zone has, which ones you skipped completely, and which quest in a chain you need
   - Clear ignored quests, clear favorites, and reset all settings.
 - Minimap button (click to open, right-click for options, drag to move) and an entry in the addon
   compartment menu.
+- A short **"what's new" popup** the first time you log in after an update, summarizing new
+  features in plain language. Shown once; never on a fresh install.
 
 ## Installation
 

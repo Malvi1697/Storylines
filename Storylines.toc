@@ -13,6 +13,7 @@
 
 Data\Storylines.lua
 Data\QuestDetails.lua
+Data\WhatsNew.lua
 Core.lua
 QuestInfo.lua
 UI.lua
