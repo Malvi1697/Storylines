@@ -12,7 +12,8 @@ All notable changes to Storylines. The newest version is at the top.
   has a "Clear favorites" button, same as ignored quests.
 - **The tracker button also works in the Blizzard Quest Log / World Map quest list**, not just
   the tracker - the same place Spoken puts its own button. There it sits under each quest's own
-  track checkbox, clear of Spoken's play button and the "(Dungeon)" tag after the title.
+  track checkbox (or, where the checkbox isn't part of the quest's row, just below the row's right
+  end - the same spot), clear of Spoken's play button and the "(Dungeon)" tag after the title.
 - **A button in the quest details view too** (one quest's full text, opened from the map's quest
   log): in its top row, right after "Back", where addons like Spoken put theirs.
 - 36 quests recovered for The Drowned City, Krol'dok Stronghold, Alcaz Prison and Blackmaw Hold,

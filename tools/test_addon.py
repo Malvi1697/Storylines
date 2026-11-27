@@ -1304,6 +1304,33 @@ def main():
     check(under_check == "TOP true BOTTOM",
           "a quest log row's button sits under its own track checkbox, not after the title (%s)" % under_check)
 
+    map_row_layouts = lua_do("""local ns = ...
+        -- What /stl trackerdebug showed on this client: the row has a plain Frame child and no
+        -- CheckButton directly on it. Checkbox inside that Frame: still found. No checkbox at
+        -- all: just below the row's right end (the objective line, under the checkbox column).
+        __questLog = { {questID = 109}, {questID = 65} }
+        QuestMapFrame:Show()
+        local nested = __addTrackerBlock("[1] " .. ns:GetQuestName(109), QuestMapFrame)
+        local holder = CreateFrame("Frame", nil, nested)
+        local nestedCheck = CreateFrame("CheckButton", nil, holder)
+        local bare = __addTrackerBlock("[12] " .. ns:GetQuestName(65), QuestMapFrame)
+        CreateFrame("Frame", nil, bare)
+        __fireTickers()
+        local function button(row)
+            for _, c in ipairs(row.__children) do
+                if c.__kind == "Button" and c.questID then return c end
+            end
+        end
+        local a, b = button(nested), button(bare)
+        local result = tostring(a and a.__point[2] == nestedCheck) .. " | "
+            .. tostring(b and b.__point[1]) .. " " .. tostring(b and b.__point[2] == bare) .. " "
+            .. tostring(b and b.__point[3])
+        wipe(__questLog)
+        QuestMapFrame:Hide()
+        return result""")
+    check(map_row_layouts == "true | TOPRIGHT true BOTTOMRIGHT",
+          "finds a checkbox nested in a child frame; without one, goes just below the row's right end (%s)" % map_row_layouts)
+
     details = lua_do("""local ns = ...
         -- The details view (one quest's text, with a Back button): a button in its top row,
         -- right after Back, for the quest shown - and no second one from the generic scan on the

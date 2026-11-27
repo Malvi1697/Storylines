@@ -848,14 +848,32 @@ local liveRows = {} -- quest row frames matched on the current scan
 -- mark). Read off the row itself rather than assumed at some offset, since its position is what
 -- our button needs to stay clear of.
 local function findRowCheck(row)
-    local ok, kids = pcall(function() return { row:GetChildren() } end)
-    if ok then
+    -- Two levels: on this client the map's quest log row has no CheckButton directly on it
+    -- (confirmed with /stl trackerdebug), only a plain Frame and a Button - the checkbox may be
+    -- inside that Frame.
+    local function search(f, depth)
+        local ok, kids = pcall(function() return { f:GetChildren() } end)
+        if not ok then
+            return nil
+        end
         for _, c in ipairs(kids) do
             local okType, kind = pcall(c.GetObjectType, c)
             if okType and kind == "CheckButton" then
                 return c
             end
         end
+        if depth < 2 then
+            for _, c in ipairs(kids) do
+                local found = search(c, depth + 1)
+                if found then
+                    return found
+                end
+            end
+        end
+    end
+    local found = search(row, 1)
+    if found then
+        return found
     end
     local okRegions, regions = pcall(function() return { row:GetRegions() } end)
     if okRegions then
@@ -881,7 +899,12 @@ end
 --   matches = { {name = matched frame's own global name or nil, quest = its quest's name}, ... },
 --   capped to 20 } - matched/matches aren't needed by normal callers, only by /stl trackerdebug
 --   to see where a scan finds the wrong rows (or the right ones in the wrong place).
-local function scanFrameForTitles(root, titles, exclude, depth, stats)
+-- opts (optional): { exclude = (see above), underRow = true to place the button just below the
+-- matched row's right end when it has no checkbox to go under - for the map's quest log, where
+-- the row only spans its title line, so that's on the objective line below, where the checkbox
+-- column is clear. }
+local function scanFrameForTitles(root, titles, opts, depth, stats)
+    local exclude = opts and opts.exclude
     depth = depth or 0
     stats = stats or { regions = 0, matched = 0, matches = {} }
     if not root then
@@ -925,6 +948,8 @@ local function scanFrameForTitles(root, titles, exclude, depth, stats)
                             local check = findRowCheck(root)
                             if check then
                                 button:SetPoint("TOP", check, "BOTTOM", 0, -1)
+                            elseif opts and opts.underRow then
+                                button:SetPoint("TOPRIGHT", root, "BOTTOMRIGHT", -2, -1)
                             else
                                 button:SetPoint("LEFT", r, "RIGHT", ROW_BUTTON_GAP, 0)
                             end
@@ -940,7 +965,7 @@ local function scanFrameForTitles(root, titles, exclude, depth, stats)
         local ok, kids = pcall(function() return { root:GetChildren() } end)
         if ok then
             for _, c in ipairs(kids) do
-                scanFrameForTitles(c, titles, exclude, depth + 1, stats)
+                scanFrameForTitles(c, titles, opts, depth + 1, stats)
             end
         end
     end
@@ -1083,8 +1108,9 @@ local function updateTrackerButtons()
     local titles = trackedTitles()
     if next(titles) then
         if ObjectiveTrackerFrame and ObjectiveTrackerFrame:IsVisible() then
-            scanFrameForTitles(ObjectiveTrackerFrame, titles, questieRows)
+            scanFrameForTitles(ObjectiveTrackerFrame, titles, { exclude = questieRows })
         end
+        local mapOpts = { exclude = questieRows, underRow = true }
         -- WorldMapFrame rather than QuestMapFrame/QuestLogFrame specifically: whatever draws the
         -- quest list next to the map (Blizzard's own, or an addon's reparented into it) should be
         -- a descendant of it either way, and it's the one name that's been standard across every
@@ -1093,11 +1119,11 @@ local function updateTrackerButtons()
         -- covers content Questie doesn't draw at all, like the quest log's own detail/description
         -- view, so this always runs, Questie loaded or not.
         if WorldMapFrame and WorldMapFrame:IsVisible() then
-            scanFrameForTitles(WorldMapFrame, titles, questieRows)
+            scanFrameForTitles(WorldMapFrame, titles, mapOpts)
         end
         local questLog = QuestMapFrame or QuestLogFrame
         if questLog and questLog:IsVisible() then
-            scanFrameForTitles(questLog, titles, questieRows)
+            scanFrameForTitles(questLog, titles, mapOpts)
         end
     end
     for row, button in pairs(trackerButtons) do
@@ -1448,7 +1474,7 @@ local function slashHandler(msg)
         end
         ns:Print(("Tracked quest titles known: %d"):format(known))
         if WorldMapFrame and WorldMapFrame:IsVisible() and known > 0 then
-            local stats = scanFrameForTitles(WorldMapFrame, titles)
+            local stats = scanFrameForTitles(WorldMapFrame, titles, { underRow = true })
             ns:Print(("WorldMapFrame scan: %d text regions seen, %d matched a tracked quest%s"):format(
                 stats.regions, stats.matched, stats.depthLimited and " (stopped early, 6 levels deep)" or ""))
             for i, m in ipairs(stats.matches) do
@@ -1462,7 +1488,11 @@ local function slashHandler(msg)
             local row = stats.firstRow
             if row then
                 local check = findRowCheck(row)
-                ns:Print("First matched row: track checkbox " .. (check and "found" or "NOT found"))
+                local okW, w = pcall(row.GetWidth, row)
+                local okH, h = pcall(row.GetHeight, row)
+                ns:Print(("First matched row: %sx%s, track checkbox %s"):format(
+                    okW and math.floor((w or 0) + 0.5) or "?", okH and math.floor((h or 0) + 0.5) or "?",
+                    check and "found" or "NOT found"))
                 local function describe(o)
                     local okType, kind = pcall(o.GetObjectType, o)
                     local okName, name = pcall(o.GetName, o)
@@ -1475,6 +1505,13 @@ local function slashHandler(msg)
                 local okKids, kids = pcall(function() return { row:GetChildren() } end)
                 for n, c in ipairs(okKids and kids or {}) do
                     ns:Print("  child: " .. describe(c))
+                    local okGrand, grand = pcall(function() return { c:GetChildren() } end)
+                    for g, gc in ipairs(okGrand and grand or {}) do
+                        ns:Print("    grandchild: " .. describe(gc))
+                        if g >= 4 then
+                            break
+                        end
+                    end
                     if n >= 8 then
                         break
                     end
