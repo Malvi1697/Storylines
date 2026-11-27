@@ -2,6 +2,14 @@
 
 All notable changes to Storylines. The newest version is at the top.
 
+## [Unreleased]
+
+### Fixed
+- **Still no tracker button for Questie users.** 1.0.8's fix only covered Blizzard's own tracker.
+  Questie replaces it with its own separate tracker UI, which the title-matching scan never looks
+  at. It now also scans Questie's tracker directly, using the questID Questie already attaches to
+  each quest line - more reliable than title matching, where it applies.
+
 ## [1.0.8] - 2026-11-19
 
 ### Fixed

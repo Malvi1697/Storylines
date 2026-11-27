@@ -731,10 +731,18 @@ end
 -- separate button rather than a hook on the quest's own click, so it never
 -- changes what clicking the quest itself does, and needs no option.
 --
--- Found by matching each tracker row's own title text against the player's
--- quest log, rather than a specific tracker API: this client's objective
--- tracker doesn't expose one we could find, but the tracker frame itself
--- (ObjectiveTrackerFrame) and its title text are standard Blizzard UI.
+-- Two tracker UIs to find rows in, since players commonly replace Blizzard's
+-- with Questie's own:
+-- - Blizzard's default tracker: no title-line API we could find on this
+--   client, so rows are matched by their own title text against the
+--   player's quest log instead. The tracker frame (ObjectiveTrackerFrame)
+--   and its title text are standard Blizzard UI.
+-- - Questie's tracker: a separate frame tree (Questie_BaseFrame), not a
+--   child of ObjectiveTrackerFrame, so the text-matching scan never finds
+--   it. Its quest rows are the globals linePool1, linePool2, ... (one
+--   per visible line, reused as the tracker redraws) with the questID
+--   already on line.Quest.Id when line.mode == "quest" - no text matching
+--   needed there.
 ---------------------------------------------------------------------------
 
 local trackerButtons = setmetatable({}, { __mode = "k" }) -- quest row frame -> button
@@ -783,9 +791,8 @@ local liveRows = {} -- quest row frames matched on the current scan
 
 --- Scans the Blizzard quest tracker's own frames for each tracked quest's title text, and places
 -- our button on whichever frame shows it (its regions include that title, so that frame is the
--- quest's own row). Hides any button whose row wasn't matched this time (the quest is no longer
--- tracked, or the tracker rebuilt its rows).
-local function updateTrackerButtons()
+-- quest's own row).
+local function updateBlizzardTrackerButtons()
     if not (ObjectiveTrackerFrame and ObjectiveTrackerFrame:IsShown()) then
         return
     end
@@ -793,7 +800,6 @@ local function updateTrackerButtons()
     if not next(titles) then
         return
     end
-    wipe(liveRows)
     local function scan(f, depth)
         if depth > 6 or not f then
             return
@@ -830,6 +836,40 @@ local function updateTrackerButtons()
         end
     end
     scan(ObjectiveTrackerFrame, 0)
+end
+
+--- Scans Questie's own tracker line pool (globals linePool1, linePool2, ...; see
+-- Modules/Tracker/LinePool/TrackerLine.lua and TrackerLinePool.lua in Questie's source) for quest
+-- title lines. Each one already carries its questID (line.Quest.Id), so this needs no text
+-- matching at all.
+local function updateQuestieTrackerButtons()
+    if not (Questie_BaseFrame and Questie_BaseFrame:IsShown()) then
+        return
+    end
+    local i = 1
+    while true do
+        local line = _G["linePool" .. i]
+        if not line then
+            break
+        end
+        if line.mode == "quest" and line.Quest and line.Quest.Id and line.label and line:IsShown() then
+            local button = getTrackerButton(line)
+            button.questID = line.Quest.Id
+            button:ClearAllPoints()
+            button:SetPoint("LEFT", line.label, "RIGHT", 4, 0)
+            button:Show()
+            liveRows[line] = true
+        end
+        i = i + 1
+    end
+end
+
+--- Hides any button whose row wasn't matched on the latest scan (the quest is no longer tracked,
+-- or the tracker rebuilt its rows).
+local function updateTrackerButtons()
+    wipe(liveRows)
+    updateBlizzardTrackerButtons()
+    updateQuestieTrackerButtons()
     for row, button in pairs(trackerButtons) do
         if not liveRows[row] then
             button:Hide()
@@ -838,11 +878,11 @@ local function updateTrackerButtons()
 end
 
 local trackerTicker
---- Starts polling the tracker for our buttons' placement. Needs no hook into any specific tracker
--- function (this client doesn't expose one we could find): a periodic scan works off the tracker
--- frame alone. Tried again on PLAYER_LOGIN in case the tracker frame isn't there yet.
+--- Starts polling both trackers for our buttons' placement. Needs no hook into any specific
+-- tracker function (neither exposes one we could find): a periodic scan works off the tracker
+-- frames alone. Tried again on PLAYER_LOGIN in case neither tracker frame is there yet.
 local function hookQuestTracker()
-    if not trackerTicker and ObjectiveTrackerFrame and C_Timer and C_Timer.NewTicker then
+    if not trackerTicker and C_Timer and C_Timer.NewTicker then
         trackerTicker = C_Timer.NewTicker(1, updateTrackerButtons)
     end
 end

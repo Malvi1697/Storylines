@@ -142,6 +142,19 @@ end
 __tickers = {}
 C_Timer.NewTicker = function(_, fn) table.insert(__tickers, fn); return { Cancel = function() end } end
 function __fireTickers() for _, fn in ipairs(__tickers) do fn() end end
+-- Stand-in for Questie's own tracker (Modules/Tracker/LinePool/TrackerLine.lua and
+-- TrackerLinePool.lua): a separate frame tree from ObjectiveTrackerFrame, with each visible
+-- quest line a global named linePool1, linePool2, ... and its questID already on line.Quest.Id.
+Questie_BaseFrame = CreateFrame("Frame", "Questie_BaseFrame")
+__questieLineIndex = 0
+function __addQuestieTrackerLine(mode, questID)
+    __questieLineIndex = __questieLineIndex + 1
+    local line = CreateFrame("Button", "linePool" .. __questieLineIndex, Questie_BaseFrame)
+    line.mode = mode
+    if questID then line.Quest = { Id = questID } end
+    line.label = line:CreateFontString()
+    return line
+end
 
 __completed, __inLog, __ready = {}, {}, {}
 __faction, __race, __map = "Alliance", 1, 1436
@@ -1117,6 +1130,38 @@ def main():
         button(__unknownBlock):GetScript("OnClick")(button(__unknownBlock))
         return tostring(ns.selectedArea == before)""")
     check(not_tracked == "true", "clicking a tracked quest we have no data for does nothing (%s)" % not_tracked)
+
+    lua_do("local ns = ... wipe(__questLog) ns:CloseInspector()")
+
+    print("Quest tracker button (Questie's own tracker):")
+    # Questie's tracker is a separate frame tree the title-matching scan never sees, so its lines
+    # are matched by questID instead: real coverage for the "I don't see any button - I'm using
+    # the Questie tracker" report.
+    lua_do("""local ns = ...
+        __questLog = { {questID = 109} }
+        __questieSideLine = __addQuestieTrackerLine("quest", 109)
+        __questieZoneLine = __addQuestieTrackerLine("zone")
+        __fireTickers()""")
+    questie_placed = lua_do("""
+        local function hasButton(line)
+            for _, c in ipairs(line.__children or {}) do
+                if c.__kind == "Button" then return c end
+            end
+        end
+        local side, zone = hasButton(__questieSideLine), hasButton(__questieZoneLine)
+        return tostring(side ~= nil) .. " " .. tostring(side and side.questID) .. " " .. tostring(zone ~= nil)""")
+    check(questie_placed == "true 109 false",
+          "a button is placed on a Questie quest line by its questID, not on a zone header line (%s)" % questie_placed)
+
+    lua_do("""
+        local function button(line)
+            for _, c in ipairs(line.__children) do if c.__kind == "Button" then return c end end
+        end
+        local b = button(__questieSideLine)
+        b:GetScript("OnClick")(b)""")
+    after_questie = lua_do("""local ns = ... local v = ns:GetInspected()
+        return ns.selectedArea .. ' ' .. tostring(v.questID)""")
+    check(after_questie == "12 109", "clicking it opens the quest's storyline, same as the Blizzard tracker's button (%s)" % after_questie)
 
     lua_do("local ns = ... wipe(__questLog) ns:CloseInspector()")
 
