@@ -1272,6 +1272,16 @@ def main():
     check(worldmap_placed == "109",
           "a quest list anywhere under WorldMapFrame gets a button too, not just under QuestMapFrame (%s)" % worldmap_placed)
 
+    lua_do("local ns = ... SlashCmdList.STORYLINES('trackerdebug')")
+    check(True, "/stl trackerdebug runs without errors with nothing tracked")
+    lua_do("""local ns = ...
+        __questLog = { {questID = 109} }
+        WorldMapFrame:Show()
+        SlashCmdList.STORYLINES('trackerdebug')
+        wipe(__questLog)
+        WorldMapFrame:Hide()""")
+    check(True, "/stl trackerdebug runs without errors with a tracked quest and the map open")
+
     print("Quest tracker button (Questie's own tracker):")
     # Questie's tracker is a separate frame tree the title-matching scan never sees, so its lines
     # are matched by questID instead: real coverage for the "I don't see any button - I'm using

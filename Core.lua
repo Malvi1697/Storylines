@@ -841,10 +841,13 @@ local liveRows = {} -- quest row frames matched on the current scan
 -- title (see trackedTitles), and places our button on whichever frame shows it (its regions
 -- include that title, so that frame is the quest's own row). Used for both the Blizzard tracker
 -- and the Blizzard Quest Log / World Map quest list - different frames, same row shape.
-local function scanFrameForTitles(root, titles, depth)
+-- @return stats { regions = text regions seen, matched = how many matched a tracked quest } -
+--   not needed by normal callers, only by /stl trackerdebug to see where a scan comes up empty.
+local function scanFrameForTitles(root, titles, depth, stats)
     depth = depth or 0
+    stats = stats or { regions = 0, matched = 0 }
     if depth > 6 or not root then
-        return
+        return stats
     end
     if root.GetRegions then
         local ok, regions = pcall(function() return { root:GetRegions() } end)
@@ -852,10 +855,12 @@ local function scanFrameForTitles(root, titles, depth)
             for _, r in ipairs(regions) do
                 if r.GetText then
                     local ok2, text = pcall(r.GetText, r)
-                    if ok2 and text then
+                    if ok2 and text and text ~= "" then
+                        stats.regions = stats.regions + 1
                         local stripped = text:match("^%[[%d%+%-]+%]%s*(.*)$") or text
                         local questID = titles[stripped:lower()]
                         if questID then
+                            stats.matched = stats.matched + 1
                             local button = getTrackerButton(root)
                             button.questID = questID
                             button:ClearAllPoints()
@@ -872,10 +877,11 @@ local function scanFrameForTitles(root, titles, depth)
         local ok, kids = pcall(function() return { root:GetChildren() } end)
         if ok then
             for _, c in ipairs(kids) do
-                scanFrameForTitles(c, titles, depth + 1)
+                scanFrameForTitles(c, titles, depth + 1, stats)
             end
         end
     end
+    return stats
 end
 
 --- Scans Questie's own tracker line pool (globals linePool1, linePool2, ...; see
@@ -1250,6 +1256,37 @@ local function slashHandler(msg)
     elseif cmd == "reset" then
         ns:ClearIgnored()
         ns:Print("All ignored quests and storylines were restored.")
+    elseif cmd == "trackerdebug" then
+        local function frameInfo(name)
+            local f = _G[name]
+            if not f then
+                return name .. ": doesn't exist"
+            end
+            local ok, visible = pcall(f.IsVisible, f)
+            return name .. ": exists, " .. (ok and (visible and "visible" or "hidden") or "IsVisible errored")
+        end
+        ns:Print("Tracker button diagnostics:")
+        ns:Print(frameInfo("ObjectiveTrackerFrame"))
+        ns:Print(frameInfo("WorldMapFrame"))
+        ns:Print(frameInfo("QuestMapFrame"))
+        ns:Print(frameInfo("QuestLogFrame"))
+        ns:Print(frameInfo("Questie_BaseFrame"))
+        ns:Print("linePool1: " .. (_G.linePool1 and "exists" or "doesn't exist"))
+        local titles = trackedTitles()
+        local known = 0
+        for _ in pairs(titles) do
+            known = known + 1
+        end
+        ns:Print(("Tracked quest titles known: %d"):format(known))
+        if WorldMapFrame and WorldMapFrame:IsVisible() and known > 0 then
+            local stats = scanFrameForTitles(WorldMapFrame, titles)
+            ns:Print(("WorldMapFrame scan: %d text regions seen, %d matched a tracked quest"):format(
+                stats.regions, stats.matched))
+        elseif known == 0 then
+            ns:Print("No tracked quests to match against - track at least one quest first.")
+        else
+            ns:Print("WorldMapFrame isn't visible right now - open the map's quest list, then run this again.")
+        end
     elseif cmd == "options" or cmd == "config" or cmd == "settings" then
         ns:OpenOptions()
     elseif cmd == "zone" or cmd == "z" then
