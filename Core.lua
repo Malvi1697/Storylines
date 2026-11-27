@@ -896,11 +896,11 @@ local function updateQuestieTrackerButtons()
             local button = getTrackerButton(line)
             button.questID = line.Quest.Id
             button:ClearAllPoints()
-            -- Anchored past Questie's own play button (Spoken or VoiceOver), not the title text:
-            -- that button's own position already accounts for the "(Dungeon)" tag and similar
-            -- text Questie appends to some titles, so anchoring to the label alone could still
-            -- land on top of it. Still safe when that button is hidden (its position stands).
-            button:SetPoint("LEFT", line.playButton or line.label, "RIGHT", 4, 0)
+            -- Anchored to the title text alone. An earlier attempt anchored past line.playButton
+            -- instead, assuming it sits where upstream Questie's source places it (and is always
+            -- positioned even when hidden) - wrong for this client's actual tracker, and broke
+            -- placement rather than just leaving the cosmetic overlap. Reverted; see commit history.
+            button:SetPoint("LEFT", line.label, "RIGHT", 4, 0)
             button:Show()
             liveRows[line] = true
         end

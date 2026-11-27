@@ -1276,8 +1276,8 @@ def main():
             for _, c in ipairs(line.__children) do if c.__kind == "Button" and c.questID then return c end end
         end
         local b = button(__questieSideLine)
-        return b.__point[2] == __questieSideLine.playButton""")
-    check(anchor, "the button anchors past Questie's own play button, not the bare title (%s)" % anchor)
+        return b.__point[2] == __questieSideLine.label""")
+    check(anchor, "the button anchors to the title text, not line.playButton (reverted - wrong for this client) (%s)" % anchor)
 
     lua_do("""
         local function button(line)
