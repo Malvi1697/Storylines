@@ -792,11 +792,14 @@ end
 --   needed there.
 ---------------------------------------------------------------------------
 
--- Gap from the title text (or, on Questie's tracker, past its own title area) to our button.
--- Wide enough to clear a single icon-sized button Questie or an addon like Spoken already put
--- there - a real, reported overlap, not just a cosmetic nitpick, since the icons can render right
--- on top of each other and look like only one button is there at all.
-local ROW_BUTTON_GAP = 30
+-- Anchored from the row's own right edge, not the title text: an addon like Spoken (or Questie
+-- itself) places its own icons (play button, quest type tag, checkmark) at a position fixed
+-- relative to the row's width, not the title - the row is sized to fit both, however long the
+-- title is. Anchoring from the title end instead put our button on top of whichever of those came
+-- next, and inconsistently (overlapping a different one depending on how long the title was).
+-- This clears the whole icon cluster, putting our button before all of them instead of among
+-- them, and lands in the same place on every row regardless of title length.
+local ROW_RIGHT_INSET = 120
 
 local trackerButtons = setmetatable({}, { __mode = "k" }) -- quest row frame -> button
 
@@ -881,7 +884,7 @@ local function scanFrameForTitles(root, titles, depth, stats)
                             local button = getTrackerButton(root)
                             button.questID = questID
                             button:ClearAllPoints()
-                            button:SetPoint("LEFT", r, "RIGHT", ROW_BUTTON_GAP, 0)
+                            button:SetPoint("RIGHT", root, "RIGHT", -ROW_RIGHT_INSET, 0)
                             button:Show()
                             liveRows[root] = true
                         end
@@ -922,12 +925,25 @@ local function updateQuestieTrackerButtons()
             local button = getTrackerButton(line)
             button.questID = line.Quest.Id
             button:ClearAllPoints()
-            -- Anchored to the title text, past a fixed gap (ROW_BUTTON_GAP) rather than Questie's
-            -- own play button frame: an earlier attempt anchored to that instead, assuming it
-            -- sits where upstream Questie's source places it (and stays positioned even hidden) -
-            -- wrong for this client's actual tracker, and broke placement outright rather than
-            -- just leaving the overlap. Reverted; see commit history.
-            button:SetPoint("LEFT", line.label, "RIGHT", ROW_BUTTON_GAP, 0)
+            -- line itself is sized 1x1 (Questie's own TrackerLine.New does this - it's a hook for
+            -- the row's position, not its visual width), so anchoring past its edge doesn't mean
+            -- anything; Questie's own icons (play button, type tag, checkmark) are placed at a
+            -- fixed distance from the whole tracker's own right edge instead - the same for every
+            -- row, however long that row's title is, because the tracker is sized to fit the
+            -- longest one. Questie_BaseFrame is that panel (TrackerBaseFrame.Initialize creates it
+            -- under that exact name). An earlier attempt anchored to line.playButton directly
+            -- instead, assuming it sits where upstream Questie's source places it (and stays
+            -- positioned even hidden) - wrong for this client's actual tracker, and broke
+            -- placement outright. This only reads Questie_BaseFrame's and the row's own geometry,
+            -- not any button object, falling back to the old title-relative anchor if that
+            -- geometry isn't available yet (e.g. the very first draw).
+            local okRight, right = pcall(Questie_BaseFrame.GetRight, Questie_BaseFrame)
+            local okBottom, bottom = pcall(line.label.GetBottom, line.label)
+            if okRight and right and okBottom and bottom then
+                button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", right - ROW_RIGHT_INSET, bottom)
+            else
+                button:SetPoint("LEFT", line.label, "RIGHT", 4, 0)
+            end
             button:Show()
             liveRows[line] = true
         end

@@ -29,9 +29,12 @@ All notable changes to Storylines. The newest version is at the top.
   each quest line - more reliable than title matching, where it applies.
 - Favorite stars were barely visible; they're a little bigger now.
 - **The button could land right on top of an icon an addon like Spoken already put on the same
-  row** (tracker, World Map quest list, or Questie's tracker), reading as if there were only one
-  button there at all. It was always clickable - just invisible under the other icon. Moved
-  further over to clear a single icon-sized button there.
+  row**, reading as if there were only one button there at all (it was always clickable - just
+  invisible under the other icon). On Questie's tracker specifically, a title-relative gap alone
+  couldn't fix this: Questie's own icons sit at a fixed distance from the tracker's own right edge
+  (so the tracker fits its longest title), not from each row's own title, which varies. The button
+  now reads that position directly once it's available, falling back to the old title-relative
+  placement before it is (e.g. the very first draw).
 
 ## [1.0.8] - 2026-11-19
 
