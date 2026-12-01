@@ -2,7 +2,7 @@
 
 All notable changes to Storylines. The newest version is at the top.
 
-## [Unreleased]
+## [1.0.9] - Unreleased
 
 ### Added
 - **Favorites.** Click a quest's star (next to any quest, in any list) to add it to a new
