@@ -4,6 +4,11 @@ local _, ns = ...
 -- Core.lua). Newest first. Plain, human language for players - not CHANGELOG.md's more
 -- technical wording, and not every change, just what a player would actually notice.
 ns.WhatsNew = {
+    { version = "1.0.10", lines = {
+        "The book button in the World Map's quest list is now off by default, since it could cover "
+            .. "the track checkbox. You can turn it back on in Options, under Map and minimap. The "
+            .. "buttons in Questie's tracker and in quest details stay as they are.",
+    } },
     { version = "1.0.9", lines = {
         "Favorites: click the star next to any quest to save it to your Favorites list (the "
             .. "Favorites button, next to Quest Plan) - including quests you haven't picked up yet.",

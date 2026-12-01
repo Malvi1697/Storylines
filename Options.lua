@@ -364,6 +364,9 @@ local function Build()
         get = function() return not ns.db.minimap.hide end,
         set = function(v) ns.db.minimap.hide = not v end,
     }, "Show minimap button", "The Storylines button on the minimap.")
+    Check(col, "mapLogButton", "Book button in the map's quest list", "Adds the Storylines book button to quests "
+        .. "in the list next to the World Map. Off by default: it can overlap the list's track checkbox. The "
+        .. "button in Questie's tracker and in a quest's details is always shown.")
     Choice(col, "waypoints", "Waypoints", "What clicking a quest giver's location in the details panel uses.",
         { { "tomtom", "TomTom if installed" }, { "map", "Game map pin" } })
 

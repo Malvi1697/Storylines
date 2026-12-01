@@ -23,9 +23,10 @@ zone has, which ones you skipped completely, and which quest in a chain you need
   to your smallest, since that's the most efficient place to go. Each zone also lists a few
   quests you haven't picked up yet but could while you're there.
 - **Tracker button**: a small book-icon button next to each quest - in your quest tracker (where
-  addons like Spoken add their own) and in the Quest Log / World Map quest list - opens its
-  storyline here, with that quest's chain expanded and the quest selected. Works with Blizzard's
-  own tracker and with Questie's.
+  addons like Spoken add their own) and at the top of a quest's details - opens its storyline
+  here, with that quest's chain expanded and the quest selected. Works with Blizzard's own tracker
+  and with Questie's. It can also go in the World Map's quest list (off by default, since it can
+  overlap the list's track checkbox; turn it on in the options under *Map*).
 - **Favorites** (button next to Quest Plan): click a quest's star, anywhere it's listed, to add it
   here - including quests you haven't picked up yet, unlike Quest Plan. A list you build yourself
   of what to do next, wherever it is.
@@ -84,7 +85,8 @@ zone has, which ones you skipped completely, and which quest in a chain you need
     quests far above your level (storylines and side quests; started ones always stay), sort by
     level, name or progress, hide finished zones, show unlearned professions, show quest IDs.
   - *Notifications*: chat messages, reputation warnings, completion sound.
-  - *Map*: minimap button, waypoints with TomTom or the game's map pin.
+  - *Map*: minimap button, book button in the map's quest list, waypoints with TomTom or the
+    game's map pin.
   - Clear ignored quests, clear favorites, and reset all settings.
 - Minimap button (click to open, right-click for options, drag to move) and an entry in the addon
   compartment menu.

@@ -2,6 +2,14 @@
 
 All notable changes to Storylines. The newest version is at the top.
 
+## [1.0.10] - Unreleased
+
+### Fixed
+- **The book button in the World Map's quest list is off by default now.** For some players it
+  still covered that list's track checkbox. Turn it back on under Options → Map and minimap →
+  "Book button in the map's quest list". The buttons in Questie's tracker and in a quest's
+  details view are unchanged and still always shown.
+
 ## [1.0.9] - 2026-12-01
 
 ### Added

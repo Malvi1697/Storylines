@@ -1263,7 +1263,36 @@ def main():
     print("Quest tracker button (Blizzard Quest Log / World Map):")
     # Spoken puts its own button here too; same title-matching scan as the tracker, different root
     # frame, and hidden while the map isn't open (QuestMapFrame:IsVisible() == false).
+    off_by_default = lua_do("""local ns = ...
+        -- Off by default (hotfix 1.0.10: it overlapped the list's track checkbox for players).
+        __questLog = { {questID = 109} }
+        QuestMapFrame:Show()
+        local row = __addTrackerBlock("[1] " .. ns:GetQuestName(109), QuestMapFrame)
+        __fireTickers()
+        local result = tostring(ns.db.mapLogButton)
+        for _, c in ipairs(row.__children or {}) do
+            if c.__kind == "Button" and c.questID and c:IsShown() then result = result .. " has a button" end
+        end
+        -- Turned on, then off again: the button it placed is hidden on the next scan.
+        ns.db.mapLogButton = true
+        __fireTickers()
+        local b
+        for _, c in ipairs(row.__children or {}) do
+            if c.__kind == "Button" and c.questID then b = c end
+        end
+        result = result .. " " .. tostring(b and b:IsShown())
+        ns.db.mapLogButton = false
+        __fireTickers()
+        result = result .. " " .. tostring(b and b:IsShown())
+        row:Hide()
+        wipe(__questLog)
+        QuestMapFrame:Hide()
+        return result""")
+    check(off_by_default == "false true false",
+          "the map quest list's button is off by default, shows when enabled, hides when disabled again (%s)" % off_by_default)
+
     lua_do("""local ns = ...
+        ns.db.mapLogButton = true
         __questLog = { {questID = 109} }
         __mapBlock = __addTrackerBlock("[1] " .. ns:GetQuestName(109), QuestMapFrame)
         __fireTickers()""")
@@ -1510,6 +1539,31 @@ def main():
         return result""")
     check(no_duplicate == "1 1",
           "excludes Questie's own rows from the generic scan (no duplicate) without skipping the rest of it (%s)" % no_duplicate)
+
+    questie_and_details_when_off = lua_do("""local ns = ...
+        -- With the map list's button off (the default), Questie's tracker and the details view
+        -- still get theirs.
+        ns.db.mapLogButton = false
+        __questLog = { {questID = 109} }
+        __selectedQuest = 109
+        QuestMapFrame:Show()
+        QuestMapFrame.DetailsFrame:Show()
+        local line = __addQuestieTrackerLine("quest", 109)
+        __fireTickers()
+        local function shown(parent)
+            for _, c in ipairs(parent.__children or {}) do
+                if c.__kind == "Button" and c.questID and c:IsShown() then return true end
+            end
+            return false
+        end
+        local result = tostring(shown(line)) .. " " .. tostring(shown(QuestMapFrame.DetailsFrame))
+        QuestMapFrame.DetailsFrame:Hide()
+        QuestMapFrame:Hide()
+        __selectedQuest = nil
+        wipe(__questLog)
+        return result""")
+    check(questie_and_details_when_off == "true true",
+          "with the map list's button off, Questie's tracker and the details view keep theirs (%s)" % questie_and_details_when_off)
 
     print("Professions:")
     prof = lua_do("""local ns = ...

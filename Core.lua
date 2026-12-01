@@ -41,6 +41,7 @@ local defaults = {
     completeSound = true,
     -- Map
     waypoints = "tomtom",    -- "tomtom" (TomTom when installed) | "map" (the game's map pin)
+    mapLogButton = false,    -- book button in the World Map's quest list (can overlap its track checkbox)
     minimap = { angle = 215, hide = false },
     ignoredQuests = {},
     ignoredStories = {},
@@ -1110,7 +1111,11 @@ local function updateTrackerButtons()
         if ObjectiveTrackerFrame and ObjectiveTrackerFrame:IsVisible() then
             scanFrameForTitles(ObjectiveTrackerFrame, titles, { exclude = questieRows })
         end
+        -- Off by default (option "mapLogButton"): on some clients the button still overlaps the
+        -- quest list's track checkbox. Questie's tracker and the details view above aren't
+        -- affected - only this generic scan of the map's quest list is.
         local mapOpts = { exclude = questieRows, underRow = true }
+        local mapLog = ns.db and ns.db.mapLogButton
         -- WorldMapFrame rather than QuestMapFrame/QuestLogFrame specifically: whatever draws the
         -- quest list next to the map (Blizzard's own, or an addon's reparented into it) should be
         -- a descendant of it either way, and it's the one name that's been standard across every
@@ -1118,11 +1123,11 @@ local function updateTrackerButtons()
         -- case either turns out not to be a descendant of it on this client after all. Also
         -- covers content Questie doesn't draw at all, like the quest log's own detail/description
         -- view, so this always runs, Questie loaded or not.
-        if WorldMapFrame and WorldMapFrame:IsVisible() then
+        if mapLog and WorldMapFrame and WorldMapFrame:IsVisible() then
             scanFrameForTitles(WorldMapFrame, titles, mapOpts)
         end
         local questLog = QuestMapFrame or QuestLogFrame
-        if questLog and questLog:IsVisible() then
+        if mapLog and questLog and questLog:IsVisible() then
             scanFrameForTitles(questLog, titles, mapOpts)
         end
     end
