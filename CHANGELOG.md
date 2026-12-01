@@ -2,7 +2,7 @@
 
 All notable changes to Storylines. The newest version is at the top.
 
-## [1.0.10] - Unreleased
+## [1.0.10] - 2026-12-01
 
 ### Fixed
 - **The book button in the World Map's quest list is off by default now.** For some players it
