@@ -10,5 +10,6 @@ ns.WhatsNew = {
         "The tracker button now also works with Questie's own tracker, and in the Quest Log / "
             .. "World Map quest list.",
         "New quests added for The Drowned City, Krol'dok Stronghold, Alcaz Prison and Blackmaw Hold.",
+        "\"Follow my zone\" no longer switches zones you only fly over - it waits until you land.",
     } },
 }

@@ -374,7 +374,7 @@ local function Build()
     Check(col, "showSide", "Show side quests", "List quests that are not part of any storyline below the storylines.")
     Check(col, "showIgnored", "Show ignored quests and storylines", "Show what you have ignored with right-click.")
     Check(col, "autoZone", "Follow my zone", "Switch to the zone you are in whenever you open the window or "
-        .. "change zones.")
+        .. "change zones. Zones you only fly over are skipped; it catches up when you land.")
     Check(col, "hideTrivial", "Hide gray (too low level) quests", "Hide storylines and side quests that are all too "
         .. "low level to give much experience. Ones you have started are always shown.")
     Slider(col, "maxLevelsAbove", "Hide far above my level", "Hide storylines and side quests that start more than "

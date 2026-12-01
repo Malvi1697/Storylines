@@ -25,6 +25,9 @@ All notable changes to Storylines. The newest version is at the top.
 ### Changed
 - **The tracker button is a book icon now**, not an arrow - the old one read as a second play
   button next to Spoken's, on the same row.
+- **"Follow my zone" ignores zones you only fly over** (a flight path or a flying mount), so the
+  window doesn't keep jumping away from what you were reading; it switches once you land.
+  Requested on CurseForge.
 
 ### Fixed
 - **Still no tracker button for Questie users.** 1.0.8's fix only covered Blizzard's own tracker.

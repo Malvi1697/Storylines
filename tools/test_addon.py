@@ -167,8 +167,16 @@ function __addTrackerBlock(title, parent)
     return block
 end
 __tickers = {}
-C_Timer.NewTicker = function(_, fn) table.insert(__tickers, fn); return { Cancel = function() end } end
-function __fireTickers() for _, fn in ipairs(__tickers) do fn() end end
+C_Timer.NewTicker = function(_, fn)
+    local ticker = { fn = fn }
+    ticker.Cancel = function(self) self.cancelled = true end
+    table.insert(__tickers, ticker)
+    return ticker
+end
+function __fireTickers() for _, t in ipairs(__tickers) do if not t.cancelled then t.fn() end end end
+-- On a flight path (UnitOnTaxi); set by tests.
+__onTaxi = false
+function UnitOnTaxi() return __onTaxi end
 -- Stand-in for Questie's own tracker (Modules/Tracker/LinePool/TrackerLine.lua and
 -- TrackerLinePool.lua): a separate frame tree from ObjectiveTrackerFrame, with each visible
 -- quest line a global named linePool1, linePool2, ... and its questID already on line.Quest.Id.
@@ -433,6 +441,24 @@ def main():
     check(True, "options and scrolling run without errors")
     lua_do("local ns = ... ns.__fire('ZONE_CHANGED_NEW_AREA'); ns.__fire('QUEST_LOG_UPDATE')")
     check(lua_do("local ns = ... return ns.selectedArea") == 40, "follows the player's zone on zone change")
+    flying = lua_do("""local ns = ...
+        -- Requested on CurseForge: "follow my zone" shouldn't switch zones you only fly over.
+        -- Elwynn Forest (map 1429, area 12) passed over on a flight path: stays on Westfall (40),
+        -- then switches once landed there.
+        __onTaxi = true
+        __map = 1429
+        ns.__fire('ZONE_CHANGED_NEW_AREA')
+        local during = ns.selectedArea
+        __fireTickers()
+        local stillFlying = ns.selectedArea
+        __onTaxi = false
+        __fireTickers()
+        local landed = ns.selectedArea
+        __map = 1436
+        ns.__fire('ZONE_CHANGED_NEW_AREA')
+        return during .. " " .. stillFlying .. " " .. landed .. " " .. ns.selectedArea""")
+    check(flying == "40 40 12 40",
+          "follow my zone ignores zones flown over, then catches up after landing (%s)" % flying)
     lua_do("local ns = ... SlashCmdList.STORYLINES('help'); SlashCmdList.STORYLINES('minimap'); Storylines_OnAddonCompartmentEnter(nil, StorylinesMinimapButton)")
 
     print("Levels, quest types and inspector:")

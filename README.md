@@ -73,8 +73,9 @@ zone has, which ones you skipped completely, and which quest in a chain you need
   Brotherhood 5/8`) and when you finish a whole storyline or zone.
 - **Right-click** a quest or storyline to ignore it, for a quest you can't get or a chain you don't
   care about. Ignored entries no longer count. Tick *Show ignored* to see them again.
-- *Follow my zone* switches to your current zone automatically. If the world map is open, the
-  window opens on the zone the map is showing.
+- *Follow my zone* switches to your current zone automatically. Zones you only fly over (on a
+  flight path or a flying mount) are skipped; it catches up when you land. If the world map is
+  open, the window opens on the zone the map is showing.
 - **Resizable window**: drag the bottom-right corner; the size and position are remembered.
 - **Options** (Options → AddOns → Storylines, `/stl options`, or right-click the minimap button):
   - *Window*: scale, background opacity, text size, which side the details panel opens on, lock

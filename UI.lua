@@ -1358,7 +1358,7 @@ local function CreateMainFrame()
     showIgnored:SetPoint("LEFT", showSide.label, "RIGHT", 16, -1)
     showIgnored:SetChecked(ns.db.showIgnored)
 
-    local autoZone = CreateCheckbox(f, "Follow my zone", "Switch to the zone you are in whenever you open the window or change zones.",
+    local autoZone = CreateCheckbox(f, "Follow my zone", "Switch to the zone you are in whenever you open the window or change zones. Zones you only fly over are skipped.",
         function(checked)
             ns.db.autoZone = checked
             if checked then
@@ -1676,14 +1676,35 @@ function ns:ToggleUI()
     end
 end
 
+--- On a flight path or a flying mount: passing over a zone isn't being in it.
+local function isFlying()
+    return (UnitOnTaxi and UnitOnTaxi("player")) or (IsFlying and IsFlying()) or false
+end
+
+local landingTicker
 function ns:OnZoneChanged()
     if not frame or not frame:IsShown() then
         return
     end
     if self.db.autoZone then
-        local areaID = self:GetCurrentArea()
-        if areaID then
-            self.selectedArea = areaID
+        if isFlying() then
+            -- "Follow my zone" ignores zones you only fly over, so the window doesn't keep jumping
+            -- away from what you're reading. Catches up once you land: checked once a second,
+            -- only while a flight is pending, since landing from a flying mount fires no event.
+            if not landingTicker and C_Timer and C_Timer.NewTicker then
+                landingTicker = C_Timer.NewTicker(1, function()
+                    if not isFlying() and landingTicker then
+                        landingTicker:Cancel()
+                        landingTicker = nil
+                        ns:OnZoneChanged()
+                    end
+                end)
+            end
+        else
+            local areaID = self:GetCurrentArea()
+            if areaID then
+                self.selectedArea = areaID
+            end
         end
     end
     self:RefreshUI(true)
