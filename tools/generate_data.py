@@ -91,9 +91,13 @@ FACTION_NAMES = {
 
 # Zone list groups shown in the addon.
 EASTERN_KINGDOMS, KALIMDOR, DUNGEONS, BATTLEGROUNDS, CLASS_QUESTS, PROFESSION_QUESTS = 1, 2, 3, 4, 5, 6
-KALIMDOR_AREAS = {14, 15, 16, 17, 141, 148, 215, 331, 357, 361, 400, 405, 406, 440, 490, 493, 618, 1377,
-                  1637, 1638, 1657}
-BATTLEGROUND_AREAS = {2597, 3277, 3358}
+# WoW Forever's new zones included: Mount Hyjal (616) and Shen'dralas (16651, between Desolace and
+# Feralas) are in Kalimdor. Riverglades is in the Eastern Kingdoms (the default); Zephras Isle is on
+# the Elemental Plane of Air, on neither continent, and stays with the Eastern Kingdoms for now.
+KALIMDOR_AREAS = {14, 15, 16, 17, 141, 148, 215, 331, 357, 361, 400, 405, 406, 440, 490, 493, 616, 618, 1377,
+                  1637, 1638, 1657, 16651}
+# Darkspear Islands (16606) is WoW Forever's new 15v15 battleground, not a questing zone.
+BATTLEGROUND_AREAS = {2597, 3277, 3358, 16606}
 # Every classic dungeon and raid; always listed, even before any quest is known for it.
 CLASSIC_DUNGEONS = {2437, 718, 1581, 209, 719, 717, 721, 491, 796, 722, 1337, 1176, 2100, 1477, 1584, 1583,
                     2557, 2057, 2017, 2717, 2159, 2677, 1977, 3429, 3428, 3456}

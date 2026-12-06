@@ -5017,7 +5017,7 @@ also={1579,78088,97914},
 alsoSide={2178,98461,1275},
 alsoVia={[1579]={1579},[78088]={78088},[97914]={97914}},
 },
-[16606]={name="Darkspear Islands",uiMap=2524,group=1,parent=0,
+[16606]={name="Darkspear Islands",uiMap=2524,group=4,parent=0,
 stories={
 },
 side={{98887,98889,98891,98893},{98895,98897,98899,98901},{98903,98904,98905},{98906,98907,98908},{98910,98911,98912},{98913,98914,98915}},
@@ -5392,7 +5392,7 @@ stories={
 },
 side={},
 },
-[616]={name="Mount Hyjal",uiMap=2482,group=1,parent=0,
+[616]={name="Mount Hyjal",uiMap=2482,group=2,parent=0,
 stories={
 {"Windswept Wards",{93952,93925,92111,93831,91697,93825,93826,93827},nil,{0,1,1,3,4,5,5,5}},
 {"Belle's Ring",{92449,90750,95218,94832,96077,92591,91688},nil,{0,1,2,3,4,0,{1,6}}},
@@ -5652,7 +5652,7 @@ stories={
 },
 side={95790,95924,95925,95926,95928,97049},
 },
-[16651]={name="Shen'dralas",uiMap=2652,group=1,parent=0,
+[16651]={name="Shen'dralas",uiMap=2652,group=2,parent=0,
 stories={
 {"Khan Jehn",{93045,93058,93062,93122,93128},"Khan Jehn (Uthek the Wise)",{0,1,1,{2,3},4}},
 {"Threat of Starvation",{92844,92847,92873,92894,92893,93066,93072,93129,93188,93196},"Khan Jehn (Orgrul)",{0,1,2,3,3,{4,5},6,6,{7,8},9}},

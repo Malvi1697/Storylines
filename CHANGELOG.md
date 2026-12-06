@@ -2,6 +2,13 @@
 
 All notable changes to Storylines. The newest version is at the top.
 
+## [1.0.11] - Unreleased
+
+### Fixed
+- **Mount Hyjal and Shen'dralas are listed under Kalimdor**, not the Eastern Kingdoms.
+- **Darkspear Islands is listed under Battlegrounds**: it's WoW Forever's new 15v15 battleground,
+  not a questing zone. Reported on CurseForge.
+
 ## [1.0.10] - 2026-12-01
 
 ### Fixed

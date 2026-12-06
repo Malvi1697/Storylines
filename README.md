@@ -153,8 +153,8 @@ dungeon, raid or battleground also gets that type.
    to shown in grey. Group totals count each storyline once.
 7. It names each storyline after its final quest, skipping generic names like "Return to …".
 
-The current data has **632 storylines and 1,217 side quests across 51 zones, 35 dungeons and
-raids, 3 battlegrounds, 9 classes and 12 professions**. A dungeon QuestieDB has no quests for yet
+The current data has **632 storylines and 1,217 side quests across 50 zones, 35 dungeons and
+raids, 4 battlegrounds, 9 classes and 12 professions**. A dungeon QuestieDB has no quests for yet
 is listed already with "no quests yet", and fills in once the data is regenerated after QuestieDB
 adds them.
 
