@@ -2,7 +2,7 @@
 
 All notable changes to Storylines. The newest version is at the top.
 
-## [1.0.11] - Unreleased
+## [1.0.11] - 2026-12-07
 
 ### Fixed
 - **Mount Hyjal and Shen'dralas are listed under Kalimdor**, not the Eastern Kingdoms.
