@@ -302,11 +302,15 @@ local function IgnoredText()
 end
 
 local function FavoritesText()
-    local quests = 0
+    local stories, quests = 0, 0
+    for _ in pairs(ns.db.favoriteStories) do
+        stories = stories + 1
+    end
     for _ in pairs(ns.db.favorites) do
         quests = quests + 1
     end
-    return ("Favorites: %d quest%s"):format(quests, quests == 1 and "" or "s")
+    return ("Favorites: %d storyline%s, %d quest%s"):format(stories, stories == 1 and "" or "s",
+        quests, quests == 1 and "" or "s")
 end
 
 local function Build()
@@ -405,7 +409,7 @@ local function Build()
     table.insert(refreshers, function()
         ignoredRow.label:SetText(IgnoredText())
     end)
-    local _, favoritesRow = Button(col, FavoritesText(), "Quests you starred by clicking their star, wherever they're listed.",
+    local _, favoritesRow = Button(col, FavoritesText(), "Storylines and quests you starred by clicking their star, wherever they're listed.",
         "Clear favorites", function()
             ns:ClearFavorites()
             Refresh()

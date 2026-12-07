@@ -46,7 +46,8 @@ local defaults = {
     ignoredQuests = {},
     ignoredStories = {},
     collapsedGroups = { [3] = true, [4] = true },
-    favorites = {},
+    favorites = {},          -- questID -> true
+    favoriteStories = {},    -- storyline key -> true
 }
 
 local function applyDefaults(db, src)
@@ -70,7 +71,8 @@ end
 
 --- Puts every setting back to its default; keeps the ignored lists and collapsed groups.
 function ns:ResetSettings()
-    local keep = { ignoredQuests = true, ignoredStories = true, collapsedGroups = true, favorites = true }
+    local keep = { ignoredQuests = true, ignoredStories = true, collapsedGroups = true, favorites = true,
+        favoriteStories = true }
     local minimapAngle = self.db.minimap and self.db.minimap.angle
     for k in pairs(self.db) do
         if not keep[k] then
@@ -98,32 +100,57 @@ function ns:SetQuestFavorite(questID, favorite)
     self.db.favorites[questID] = favorite or nil
 end
 
+-- Storylines are stored by key (their lowest quest ID), which stays the same across data updates.
+function ns:IsStoryFavorite(story)
+    return (story and self.db.favoriteStories[story.key]) and true or false
+end
+
+function ns:SetStoryFavorite(story, favorite)
+    self.db.favoriteStories[story.key] = favorite or nil
+end
+
 function ns:ClearFavorites()
     wipe(self.db.favorites)
+    wipe(self.db.favoriteStories)
     if self.RefreshUI then
         self:RefreshUI(true)
     end
 end
 
---- Every favorited quest still valid for this character, grouped by zone (zone-less ones, e.g. a
--- quest whose storyline isn't filed under a real zone, are grouped under a nil areaID).
--- @return list of { areaID, quests = { questID, state, story } }, sorted by zone name
-function ns:GetFavoriteQuests()
+--- Every favorited storyline and quest still valid for this character, grouped by zone (zone-less
+-- ones, e.g. a quest whose storyline isn't filed under a real zone, are grouped under a nil areaID).
+-- @return list of { areaID, stories = { story }, quests = { questID, state, story } }, sorted by
+--   zone name; each zone's storylines sorted by name
+function ns:GetFavorites()
     local byZone, order = {}, {}
+    local function groupFor(areaID)
+        local group = byZone[areaID or false]
+        if not group then
+            group = { areaID = areaID, stories = {}, quests = {} }
+            byZone[areaID or false] = group
+            order[#order + 1] = group
+        end
+        return group
+    end
+    for key in pairs(self.db.favoriteStories) do
+        local story = self.storyByKey[key]
+        -- Same test as search: a storyline with no quests for this character (other faction,
+        -- class or race) isn't listed.
+        if story and select(2, self:GetStoryProgress(story)) > 0 then
+            table.insert(groupFor(story.zone).stories, story)
+        end
+    end
     for questID in pairs(self.db.favorites) do
         local shown, state = self:ResolveStep(questID)
         if shown then
             local list = self.storiesByQuest[questID]
             local story = list and list[1]
             local areaID = (story and story.zone) or self.sideZoneByQuest[questID]
-            local group = byZone[areaID]
-            if not group then
-                group = { areaID = areaID, quests = {} }
-                byZone[areaID] = group
-                order[#order + 1] = group
-            end
-            table.insert(group.quests, { questID = questID, state = state, story = story })
+            table.insert(groupFor(areaID).quests, { questID = questID, state = state, story = story })
         end
+    end
+    for _, group in ipairs(order) do
+        table.sort(group.stories, function(a, b) return a.name < b.name end)
     end
     table.sort(order, function(a, b)
         local an = a.areaID and self:GetZoneName(a.areaID) or "\255"

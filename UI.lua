@@ -204,21 +204,29 @@ local function CreateList(parent, initRow, updateRow)
     return list
 end
 
---- The small per-row star toggle (only shown on quest rows; see SetRow's opts.favoritable).
+--- The per-row star toggle, on quest and storyline rows (see SetRow's opts.favoritable).
 -- A separate button rather than a modifier-click, so it never changes what clicking or
 -- right-clicking the row itself does.
 local function onFavoriteButtonClick(button)
-    local questID = button.questID
-    if not questID then
+    if button.story then
+        ns:SetStoryFavorite(button.story, not ns:IsStoryFavorite(button.story))
+    elseif button.questID then
+        ns:SetQuestFavorite(button.questID, not ns:IsQuestFavorite(button.questID))
+    else
         return
     end
-    ns:SetQuestFavorite(questID, not ns:IsQuestFavorite(questID))
     ns:RefreshUI(true)
 end
 
 local function onFavoriteButtonEnter(button)
     GameTooltip:SetOwner(button, "ANCHOR_LEFT")
-    GameTooltip:SetText(ns:IsQuestFavorite(button.questID) and "Remove from Favorites" or "Add to Favorites")
+    if button.story then
+        GameTooltip:SetText(ns:IsStoryFavorite(button.story) and "Remove storyline from Favorites"
+            or "Add storyline to Favorites")
+    else
+        GameTooltip:SetText(ns:IsQuestFavorite(button.questID) and "Remove quest from Favorites"
+            or "Add quest to Favorites")
+    end
     GameTooltip:Show()
 end
 
@@ -233,8 +241,8 @@ local function InitRow(row)
     row.icon:SetPoint("LEFT", 4, 0)
 
     row.favorite = CreateFrame("Button", nil, row)
-    row.favorite:SetSize(16, 16)
-    row.favorite:SetPoint("RIGHT", -4, 0)
+    row.favorite:SetSize(ROW_HEIGHT, ROW_HEIGHT) -- resized with the row in SetRow
+    row.favorite:SetPoint("RIGHT", -2, 0)
     row.favorite.icon = row.favorite:CreateTexture(nil, "ARTWORK")
     row.favorite.icon:SetAllPoints()
     row.favorite.icon:SetTexture("Interface\\Common\\FavoritesIcon")
@@ -289,7 +297,10 @@ local function SetRow(row, opts)
     row.text:SetTextColor(c[1], c[2], c[3])
     row.right:SetText(opts.right or "")
     if opts.favoritable then
+        -- As big as the row allows (it follows the "Text size" setting), so it's easy to see and hit.
+        row.favorite:SetSize(ROW_HEIGHT, ROW_HEIGHT)
         row.favorite.questID = opts.questID
+        row.favorite.story = opts.story
         if opts.favorited then
             row.favorite.icon:SetVertexColor(1, 0.82, 0, 1)
         else
@@ -298,6 +309,7 @@ local function SetRow(row, opts)
         row.favorite:Show()
     else
         row.favorite.questID = nil
+        row.favorite.story = nil
         row.favorite:Hide()
     end
     if opts.strike then
@@ -808,29 +820,43 @@ local function BuildPlanItems()
     return items, plan
 end
 
---- Builds the "Favorites" item list from ns:GetFavoriteQuests(): every starred quest, grouped by
--- zone, whether or not it's in your log yet. Reuses the "side" row type, same as Quest Plan.
+--- Builds the "Favorites" item list from ns:GetFavorites(): every starred storyline and quest,
+-- grouped by zone, whether or not it's in your log yet. Storylines are the same rows as in a
+-- zone (click to expand and inspect); quests reuse the "side" row type, same as Quest Plan.
 local function BuildFavoriteItems()
-    local zones = ns:GetFavoriteQuests()
-    local items, total = {}, 0
+    local zones = ns:GetFavorites()
+    local items, totalStories, totalQuests = {}, 0, 0
     if #zones == 0 then
-        items[#items + 1] = { type = "note", text = "No favorites yet. Click a quest's star to add it here." }
-        return items, 0, 0
+        items[#items + 1] = { type = "note",
+            text = "No favorites yet. Click the star next to a storyline or quest to add it here." }
+        return items, 0, 0, 0
     end
     for _, zone in ipairs(zones) do
         if #items > 0 then
             items[#items + 1] = { type = "spacer" }
         end
-        items[#items + 1] = { type = "header", count = #zone.quests,
+        items[#items + 1] = { type = "header", count = #zone.stories + #zone.quests,
             icon = (zone.areaID and zone.areaID == ns.currentArea) and ICON_HERE or nil,
             text = zone.areaID and ns:GetZoneName(zone.areaID) or "Other" }
+        for _, story in ipairs(zone.stories) do
+            local done, total, started = ns:GetStoryProgress(story)
+            local complete = total > 0 and done == total
+            local expanded = expandedStories[story.key]
+            items[#items + 1] = { type = "story", story = story, done = done, total = total, started = started,
+                complete = complete, ignored = ns:IsStoryIgnored(story), expanded = expanded,
+                repProblems = not complete and ns:GetStoryReputationProblems(story) or nil }
+            if expanded then
+                AddStorySteps(items, story)
+            end
+            totalStories = totalStories + 1
+        end
         for _, q in ipairs(zone.quests) do
             items[#items + 1] = { type = "side", questID = q.questID, state = q.state, story = q.story,
                 storyName = q.story and q.story.name or nil }
-            total = total + 1
+            totalQuests = totalQuests + 1
         end
     end
-    return items, total, #zones
+    return items, totalStories, totalQuests, #zones
 end
 
 --- Quest icon like the game's: yellow "?" ready to turn in, grey "?" in progress,
@@ -887,6 +913,9 @@ local function UpdateStoryRow(row, item)
             strike = item.complete,
             selected = isInspected(item),
             right = levels .. progressColor(item.done, item.total) .. item.done .. "/" .. item.total .. "|r",
+            favoritable = true,
+            favorited = ns:IsStoryFavorite(item.story),
+            story = item.story,
         })
     elseif item.type == "step" or item.type == "side" then
         local icon, desat, availability, detail = ns:GetQuestIcon(item.questID, item.state)
@@ -1409,7 +1438,7 @@ local function CreateMainFrame()
     end)
     favoritesButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Quests you've starred, wherever they are - a list to plan around,", 1, 1, 1, true)
+        GameTooltip:SetText("Storylines and quests you've starred, wherever they are - a list to plan around,", 1, 1, 1, true)
         GameTooltip:AddLine("whether or not they're in your log yet.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -1545,9 +1574,10 @@ function ns:RefreshUI(keepStoryOffset, skipInspector)
     end
 
     if self.favoritesMode then
-        local items, totalQuests, totalZones = BuildFavoriteItems()
+        local items, totalStories, totalQuests, totalZones = BuildFavoriteItems()
         frame.zoneTitle:SetText("Favorites")
-        frame.zoneSummary:SetText(("Quests: |cffffffff%d|r    Zones: |cffffffff%d|r"):format(totalQuests, totalZones))
+        frame.zoneSummary:SetText(("Storylines: |cffffffff%d|r    Quests: |cffffffff%d|r    Zones: |cffffffff%d|r"):format(
+            totalStories, totalQuests, totalZones))
         frame.progressBar:SetValue(0)
         frame.storyList:SetItems(items, keepStoryOffset)
         if not skipInspector and self.RefreshInspector then

@@ -2,6 +2,16 @@
 
 All notable changes to Storylines. The newest version is at the top.
 
+## [1.0.12] - Unreleased
+
+### Added
+- **Whole storylines can be favorited**, not only single quests: storyline rows have their own
+  star. In Favorites they're listed under their zone, above the starred quests, and expand in place
+  to show their quests, same as in a zone. "Clear favorites" clears both.
+
+### Changed
+- **Bigger favorite stars**: as tall as the row (and they grow with the "Text size" option).
+
 ## [1.0.11] - 2026-12-07
 
 ### Fixed

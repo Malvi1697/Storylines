@@ -27,9 +27,10 @@ zone has, which ones you skipped completely, and which quest in a chain you need
   here, with that quest's chain expanded and the quest selected. Works with Blizzard's own tracker
   and with Questie's. It can also go in the World Map's quest list (off by default, since it can
   overlap the list's track checkbox; turn it on in the options under *Map*).
-- **Favorites** (button next to Quest Plan): click a quest's star, anywhere it's listed, to add it
-  here - including quests you haven't picked up yet, unlike Quest Plan. A list you build yourself
-  of what to do next, wherever it is.
+- **Favorites** (button next to Quest Plan): click the star of a quest or a whole storyline,
+  anywhere it's listed, to add it here - including quests you haven't picked up yet, unlike Quest
+  Plan. A list you build yourself of what to do next, wherever it is, grouped by zone; starred
+  storylines expand to show their quests.
 - **Storyline list** for the selected zone, with a progress bar, level range, `done/total` count
   and a check mark plus strike-through for finished storylines.
 - **Click a storyline** to see its quests in order, one branch at a time. When a quest opens

@@ -878,7 +878,7 @@ def main():
         return __visibleText(StorylinesOptionsPanel)""")
     for needle in ("Background opacity", "Text size", "Details panel", "Lock window", "Reputation warnings",
                    "Hide gray (too low level) quests", "Sort storylines by", "Show quest IDs", "Ignored: 0 storylines",
-                   "Favorites: 0 quests", "All Storylines settings", "Show minimap button", "Waypoints"):
+                   "Favorites: 0 storylines, 0 quests","All Storylines settings", "Show minimap button", "Waypoints"):
         check(needle in page, "the options page shows " + needle)
     window = lua_do("""local ns = ...
         local db, f = ns.db, StorylinesFrame
@@ -1144,7 +1144,7 @@ def main():
         ns:SetQuestFavorite(109, true)
         ns:SetQuestFavorite(65, true)""")
     fav_summary = lua_do("""local ns = ...
-        local zones = ns:GetFavoriteQuests()
+        local zones = ns:GetFavorites()
         local out = {}
         for _, z in ipairs(zones) do
             local ids = {}
@@ -1179,8 +1179,56 @@ def main():
 
     cleared = lua_do("""local ns = ...
         ns:ClearFavorites()
-        return tostring(next(ns.db.favorites)) .. " " .. #ns:GetFavoriteQuests()""")
+        return tostring(next(ns.db.favorites)) .. " " .. #ns:GetFavorites()""")
     check(cleared == "nil 0", "Clear Favorites empties the list (%s)" % cleared)
+
+    story_fav = lua_do("""local ns = ...
+        -- A whole storyline can be starred too (65 is a step of The Defias Brotherhood, Westfall).
+        local story = ns.storiesByQuest[65][1]
+        ns:SetStoryFavorite(story, true)
+        ns:SetQuestFavorite(109, true)
+        local zones = ns:GetFavorites()
+        local out = {}
+        for _, z in ipairs(zones) do
+            out[#out + 1] = ns:GetZoneName(z.areaID) .. ":" .. #z.stories .. "/" .. #z.quests
+        end
+        ns:ShowFavorites()
+        local storyRow
+        for _, row in ipairs(StorylinesFrame.storyList.rows) do
+            if row.item and row.item.type == "story" then storyRow = row end
+        end
+        local result = table.concat(out, " ") .. " | " .. tostring(storyRow and storyRow.item.story == story)
+            .. " " .. tostring(storyRow and storyRow.favorite:IsShown())
+            .. " " .. tostring(storyRow and storyRow.favorite:GetWidth())
+            .. " | " .. StorylinesFrame.zoneSummary.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        -- Clicking it expands its quests in place, same as in a zone.
+        storyRow:GetScript("OnClick")(storyRow, "LeftButton")
+        local steps = 0
+        for _, item in ipairs(StorylinesFrame.storyList.items) do
+            if item.type == "step" then steps = steps + 1 end
+        end
+        result = result .. " | steps " .. tostring(steps > 0) .. " " .. tostring(ns.favoritesMode)
+        return result""")
+    check(story_fav == "Elwynn Forest:0/1 Westfall:1/0 | true true 20 | Storylines: 1    Quests: 1    Zones: 2 | steps true true",
+          "a starred storyline is listed in Favorites under its zone, with a full-row-height star, and expands in place (%s)" % story_fav)
+
+    story_unfav = lua_do("""local ns = ...
+        local storyRow
+        for _, row in ipairs(StorylinesFrame.storyList.rows) do
+            if row.item and row.item.type == "story" then storyRow = row end
+        end
+        storyRow.favorite:GetScript("OnClick")(storyRow.favorite)
+        local stillListed = false
+        for _, item in ipairs(StorylinesFrame.storyList.items) do
+            if item.type == "story" then stillListed = true end
+        end
+        local result = tostring(ns:IsStoryFavorite(storyRow.item and storyRow.item.story or ns.storiesByQuest[65][1]))
+            .. " " .. tostring(stillListed)
+        ns:SetStoryFavorite(ns.storiesByQuest[65][1], true)
+        ns:ClearFavorites()
+        return result .. " " .. tostring(next(ns.db.favoriteStories)) .. " " .. #ns:GetFavorites()""")
+    check(story_unfav == "false false nil 0",
+          "the storyline's star removes it from Favorites; Clear Favorites clears storylines too (%s)" % story_unfav)
 
     star_scope = lua_do("""local ns = ...
         ns:SelectArea(ns:FindAreaByName('Westfall'))
@@ -1194,8 +1242,8 @@ def main():
             end
         end
         return tostring(ns.favoritesMode) .. " " .. tostring(storyShown) .. " " .. tostring(questShown)""")
-    check(star_scope == "false false true",
-          "leaving Favorites for a normal zone shows the star only on quest rows, not storyline rows (%s)" % star_scope)
+    check(star_scope == "false true true",
+          "leaving Favorites for a normal zone shows the star on storyline rows and quest rows (%s)" % star_scope)
 
     print("Quest tracker button:")
     # 109 is a side quest in Elwynn Forest (12); 65 is a step of The Defias Brotherhood in Westfall
