@@ -2,7 +2,7 @@
 
 All notable changes to Storylines. The newest version is at the top.
 
-## [1.0.12] - Unreleased
+## [1.0.12] - 2026-12-07
 
 ### Added
 - **Whole storylines can be favorited**, not only single quests: storyline rows have their own
